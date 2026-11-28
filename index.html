@@ -1304,13 +1304,13 @@
                 }
 
                 if (currentCutDepth >= 0.96) {
+                    // Keep orbitControls locked until user lifts finger (onPointerUp) so camera never jumps!
                     isDraggingKnife = false;
-                    orbitControls.enabled = true;
                     triggerHaptic([60, 40, 80]);
 
                     if (step === 1) {
                         step = 2;
-                        hintText.textContent = 'First cut done! Now drag the knife down for the 2nd cut 🔪';
+                        hintText.textContent = 'First cut done! Lift finger & drag down for the 2nd cut 🔪';
                         setTimeout(() => positionKnifeForCut(2), 350);
                     } else if (step === 2) {
                         step = 3;
@@ -1328,24 +1328,29 @@
         }
 
         function onPointerUp() {
-            if (isDraggingKnife) {
-                isDraggingKnife = false;
-                orbitControls.enabled = true;
-            }
+            isDraggingKnife = false;
+            orbitControls.enabled = true;
         }
 
         renderer.domElement.addEventListener('touchstart', onPointerDown, { passive: true });
         window.addEventListener('touchmove', onPointerMove, { passive: true });
         window.addEventListener('touchend', onPointerUp);
+        window.addEventListener('touchcancel', onPointerUp);
         renderer.domElement.addEventListener('mousedown', onPointerDown);
         window.addEventListener('mousemove', onPointerMove);
         window.addEventListener('mouseup', onPointerUp);
 
-        // Request Mic & Motion Permissions right on the Entry Screen click
+        // Request Mic (with Echo Cancellation to block speaker music) & Motion Permissions
         async function requestAllPermissionsUpfront() {
             try {
                 if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        audio: {
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            autoGainControl: false
+                        }
+                    });
                     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
                     const source = audioCtx.createMediaStreamSource(stream);
                     analyser = audioCtx.createAnalyser();
@@ -1414,7 +1419,7 @@
             document.getElementById('intro-screen').classList.add('hidden');
             document.getElementById('top-bar').classList.add('visible');
             document.getElementById('bottom-ui').classList.add('visible');
-            bgMusic.volume = 0.12;
+            bgMusic.volume = 0.09;
             bgMusic.play().catch(() => {});
         });
 
@@ -1440,18 +1445,25 @@
         renderer.setAnimationLoop(() => {
             const elapsed = clock.getElapsedTime();
 
-            // Balanced Mic Blow Detection
+            // Wind-Specific Mic Detection (Ignores Speaker Music Melodies, Detects Real Breath Wind)
             if (step === 0 && analyser && micData) {
                 analyser.getByteFrequencyData(micData);
                 let windSum = 0;
-                for (let i = 1; i <= 8; i++) windSum += micData[i];
-                const windEnergy = windSum / 8;
+                for (let i = 1; i <= 7; i++) windSum += micData[i];
+                const windEnergy = windSum / 7;
 
-                if (windEnergy > 105) {
+                let midSum = 0;
+                for (let i = 12; i <= 35; i++) midSum += micData[i];
+                const midEnergy = midSum / 24;
+
+                // Real blowing has strong low-end wind rumble significantly higher than melodic mid-tones
+                const isBreathWind = windEnergy > 118 && (windEnergy - midEnergy) > 35;
+
+                if (windEnergy > 105 && (windEnergy - midEnergy) > 25) {
                     windTilt = Math.min(windTilt + 0.08, 0.75);
-                    if (windEnergy > 132) {
+                    if (isBreathWind) {
                         blowHoldFrames++;
-                        if (blowHoldFrames >= 10) {
+                        if (blowHoldFrames >= 12) {
                             blowOutCandles();
                         }
                     } else {
