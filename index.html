@@ -202,7 +202,7 @@
             <div class="candle-icon">🕯️✨</div>
             <div class="subtitle">A Virtual Candlelight Surprise</div>
             <h1 class="main-title">Happy Birthday,<br>Manika</h1>
-            <p class="desc">Put on your headphones, make a wish by blowing into your mic, and hold the ribbon knife to slice your cake.</p>
+            <p class="desc">Look around the room, make a wish to blow out the candles, and hold the ribbon knife to slice your cake.</p>
             <div class="progress-wrap"><div id="progress-bar"></div></div>
             <div id="loading-text">Lighting the candles... 0%</div>
             <button id="enter-btn" disabled>Preparing Room...</button>
@@ -216,7 +216,7 @@
 
     <!-- Bottom Interactive Controls -->
     <div id="bottom-ui">
-        <div id="hint-text">Blow into your phone mic (or tap below) to blow out the candles 🕯️</div>
+        <div id="hint-text">Make a wish & tap below to blow out the candles 🕯️</div>
         <button id="action-btn">🌬️ Blow Candles</button>
     </div>
 
@@ -300,9 +300,13 @@
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
         renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        // Capped at 1.5 for crisp visuals + buttery 60FPS rotation on mobile
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        // Static shadows don't need to re-render 60 times a second -> huge FPS boost with zero visual loss!
+        renderer.shadowMap.autoUpdate = false;
+        renderer.shadowMap.needsUpdate = true;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.15;
         container.appendChild(renderer.domElement);
@@ -311,7 +315,7 @@
         const orbitControls = new OrbitControls(camera, renderer.domElement);
         orbitControls.target.set(0, 1.30, -0.25);
         orbitControls.enableDamping = true;
-        orbitControls.dampingFactor = 0.06;
+        orbitControls.dampingFactor = 0.07;
         orbitControls.enablePan = false;
         orbitControls.minDistance = 1.10;
         orbitControls.maxDistance = isMobilePortrait ? 2.55 : 2.35;
@@ -338,6 +342,7 @@
             enterBtn.disabled = false;
             enterBtn.textContent = '✨ Enter Room';
             loadingText.textContent = 'Everything is ready for Manika';
+            renderer.shadowMap.needsUpdate = true;
         };
 
         const texLoader = new THREE.TextureLoader(loadingManager);
@@ -434,7 +439,7 @@
         ceiling.position.y = 4.8;
         roomGroup.add(ceiling);
 
-        // --- FLOATING GOLDEN DUST PARTICLES (Dreamy Candlelight Atmosphere) ---
+        // --- FLOATING GOLDEN DUST PARTICLES ---
         const dustHaloCanvas = document.createElement('canvas');
         dustHaloCanvas.width = 64; dustHaloCanvas.height = 64;
         const dCtx = dustHaloCanvas.getContext('2d');
@@ -446,7 +451,7 @@
         dCtx.fillRect(0, 0, 64, 64);
         const dustHaloTex = new THREE.CanvasTexture(dustHaloCanvas);
 
-        const dustCount = 95;
+        const dustCount = 85;
         const dustGeo = new THREE.BufferGeometry();
         const dustPositions = new Float32Array(dustCount * 3);
         const dustPhases = new Float32Array(dustCount);
@@ -548,12 +553,12 @@
                         font: font,
                         size: line.size,
                         height: 0.025,
-                        curveSegments: 14,
+                        curveSegments: 12,
                         bevelEnabled: true,
                         bevelThickness: 0.032,
                         bevelSize: 0.022,
                         bevelOffset: -0.004,
-                        bevelSegments: 12
+                        bevelSegments: 10
                     });
                     geo.computeBoundingBox();
                     const cw = geo.boundingBox.max.x - geo.boundingBox.min.x;
@@ -581,6 +586,7 @@
                     roomGroup.add(letterGroup);
                 });
             });
+            renderer.shadowMap.needsUpdate = true;
         });
 
         // --- REALISTIC SOFT SATIN GOLD & WHITE BALLOON GARLAND ---
@@ -611,8 +617,8 @@
         });
 
         const balloonMats = [satinGoldMat, pureWhiteMat, warmCreamMat, pureWhiteMat, satinGoldMat];
-        const smoothSphereGeo = new THREE.SphereGeometry(1, 28, 28);
-        const knotGeo = new THREE.ConeGeometry(0.14, 0.18, 12);
+        const smoothSphereGeo = new THREE.SphereGeometry(1, 24, 24);
+        const knotGeo = new THREE.ConeGeometry(0.14, 0.18, 10);
 
         const archGroup = new THREE.Group();
         roomGroup.add(archGroup);
@@ -727,7 +733,7 @@
             });
         });
 
-        // --- DRAPED WHITE TABLE ---
+        // --- NATURAL DRAPED WHITE TABLE WITH SUBTLE TOP & SIDE WRINKLES (NO BORDERS) ---
         const tableY = 0.78;
         const tableGroup = new THREE.Group();
         scene.add(tableGroup);
@@ -737,31 +743,95 @@
             roughnessMap: tableArm,
             aoMap: tableArm,
             bumpMap: tableBump,
-            bumpScale: 0.012,
-            roughness: 0.85,
-            color: 0xfaf7f2
+            bumpScale: 0.016,
+            roughness: 0.86,
+            color: 0xfaf7f2,
+            side: THREE.DoubleSide
         });
 
-        const tableMesh = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.78, 1.35), clothMat);
-        tableMesh.position.set(0, tableY / 2, -0.25);
-        tableMesh.receiveShadow = true;
-        tableMesh.castShadow = true;
-        tableGroup.add(tableMesh);
+        const tableW = 2.6;
+        const tableD = 1.35;
+        const tableCenterZ = -0.25;
 
-        const runnerGeo = new THREE.PlaneGeometry(2.55, 0.65, 32, 16);
-        const posAttr = runnerGeo.attributes.position;
-        for (let i = 0; i < posAttr.count; i++) {
-            const x = posAttr.getX(i);
-            const y = posAttr.getY(i);
-            const ripple = Math.sin(x * 14) * 0.004 + Math.cos(y * 18) * 0.003;
-            posAttr.setZ(i, ripple);
+        // 1. Table Top Surface with Soft Organic Cloth Wrinkles (Flat under cake, candles & vase!)
+        const topClothGeo = new THREE.PlaneGeometry(tableW, tableD, 72, 40);
+        const topPos = topClothGeo.attributes.position;
+        for (let i = 0; i < topPos.count; i++) {
+            const x = topPos.getX(i);
+            const localY = topPos.getY(i);
+            const worldZ = tableCenterZ - localY;
+
+            // Keep cake placemat, candle holders & vase spots flat so nothing floats
+            const distCake = Math.hypot(x, worldZ + 0.12);
+            const distVase = Math.hypot(x - 0.76, worldZ + 0.12);
+            const distC1   = Math.hypot(x + 0.58, worldZ + 0.35);
+            const distC2   = Math.hypot(x + 0.44, worldZ - 0.14);
+            const distC3   = Math.hypot(x - 0.46, worldZ - 0.12);
+            const distC4   = Math.hypot(x - 0.64, worldZ + 0.32);
+
+            const minClearance = Math.min(distCake - 0.34, distVase - 0.14, distC1 - 0.06, distC2 - 0.06, distC3 - 0.06, distC4 - 0.06);
+            const mask = THREE.MathUtils.smoothstep(minClearance, 0.0, 0.16);
+
+            // Subtle diagonal fabric creases & gentle waves on the tabletop
+            const crease1 = Math.sin(x * 9.5 + localY * 7.2) * 0.0032;
+            const crease2 = Math.cos(x * 16.0 - localY * 11.5) * 0.0018;
+            const edgeDrape = -Math.pow(Math.max(0, Math.abs(x) / (tableW / 2) - 0.94) / 0.06, 2) * 0.008;
+
+            topPos.setZ(i, (crease1 + crease2) * mask + edgeDrape);
         }
-        runnerGeo.computeVertexNormals();
-        const runnerMesh = new THREE.Mesh(runnerGeo, clothMat);
-        runnerMesh.rotation.x = -Math.PI / 2;
-        runnerMesh.position.set(0, tableY + 0.004, -0.18);
-        runnerMesh.receiveShadow = true;
-        tableGroup.add(runnerMesh);
+        topClothGeo.computeVertexNormals();
+        const topClothMesh = new THREE.Mesh(topClothGeo, clothMat);
+        topClothMesh.rotation.x = -Math.PI / 2;
+        topClothMesh.position.set(0, tableY, tableCenterZ);
+        topClothMesh.receiveShadow = true;
+        tableGroup.add(topClothMesh);
+
+        // 2. Draped Front Skirt with Vertical Pleats & Folds
+        const frontSkirtGeo = new THREE.PlaneGeometry(tableW, tableY, 80, 16);
+        const fPos = frontSkirtGeo.attributes.position;
+        for (let i = 0; i < fPos.count; i++) {
+            const x = fPos.getX(i);
+            const y = fPos.getY(i); // +tableY/2 at top, -tableY/2 at bottom
+            const dropFactor = (tableY / 2 - y) / tableY; // 0 at top edge, 1 at floor
+            const fold = Math.sin(x * 11.5) * 0.016 + Math.sin(x * 23.0 + 1.1) * 0.007;
+            // Corner gathering folds
+            const cornerFactor = Math.pow(Math.abs(x) / (tableW / 2), 3) * 0.025 * Math.cos(x * 18);
+            fPos.setZ(i, (fold + cornerFactor) * (0.25 + dropFactor * 0.85));
+        }
+        frontSkirtGeo.computeVertexNormals();
+        const frontSkirt = new THREE.Mesh(frontSkirtGeo, clothMat);
+        frontSkirt.position.set(0, tableY / 2, tableCenterZ + tableD / 2);
+        frontSkirt.receiveShadow = true;
+        frontSkirt.castShadow = true;
+        tableGroup.add(frontSkirt);
+
+        // 3. Draped Left & Right Side Skirts with Natural Folds
+        function createSideSkirt(sideSign) {
+            const sideGeo = new THREE.PlaneGeometry(tableD, tableY, 44, 16);
+            const sPos = sideGeo.attributes.position;
+            for (let i = 0; i < sPos.count; i++) {
+                const u = sPos.getX(i);
+                const y = sPos.getY(i);
+                const dropFactor = (tableY / 2 - y) / tableY;
+                const fold = Math.sin(u * 12.0) * 0.015 + Math.cos(u * 21.0) * 0.006;
+                sPos.setZ(i, fold * (0.25 + dropFactor * 0.85));
+            }
+            sideGeo.computeVertexNormals();
+            const sideMesh = new THREE.Mesh(sideGeo, clothMat);
+            sideMesh.rotation.y = sideSign * (Math.PI / 2);
+            sideMesh.position.set(sideSign * (tableW / 2), tableY / 2, tableCenterZ);
+            sideMesh.receiveShadow = true;
+            sideMesh.castShadow = true;
+            tableGroup.add(sideMesh);
+        }
+        createSideSkirt(-1);
+        createSideSkirt(1);
+
+        // Back cover panel
+        const backSkirt = new THREE.Mesh(new THREE.PlaneGeometry(tableW, tableY), clothMat);
+        backSkirt.rotation.y = Math.PI;
+        backSkirt.position.set(0, tableY / 2, tableCenterZ - tableD / 2);
+        tableGroup.add(backSkirt);
 
         // --- WOVEN PLACEMAT & CAKE BOARD ---
         const cakePos = new THREE.Vector3(0, tableY, -0.12);
@@ -774,7 +844,7 @@
             roughness: 0.92
         });
         const placemat = new THREE.Mesh(matGeo, wovenMat);
-        placemat.position.set(cakePos.x, tableY + 0.005, cakePos.z);
+        placemat.position.set(cakePos.x, tableY + 0.004, cakePos.z);
         placemat.receiveShadow = true;
         tableGroup.add(placemat);
 
@@ -785,7 +855,7 @@
             metalness: 0.35
         });
         const cakeBoard = new THREE.Mesh(boardGeo, boardMat);
-        cakeBoard.position.set(cakePos.x, tableY + 0.012, cakePos.z);
+        cakeBoard.position.set(cakePos.x, tableY + 0.011, cakePos.z);
         cakeBoard.receiveShadow = true;
         cakeBoard.castShadow = true;
         tableGroup.add(cakeBoard);
@@ -821,7 +891,7 @@
         }
 
         const cakeGroup = new THREE.Group();
-        cakeGroup.position.set(cakePos.x, tableY + 0.018, cakePos.z);
+        cakeGroup.position.set(cakePos.x, tableY + 0.017, cakePos.z);
         scene.add(cakeGroup);
 
         const cakeRadius = 0.185;
@@ -1064,7 +1134,7 @@
             const cGeo = new THREE.CylinderGeometry(0.004, 0.0045, cHeight, 12);
             const cMat = new THREE.MeshStandardMaterial({ color: 0xf7f2fa, roughness: 0.3, metalness: 0.2 });
             const cMesh = new THREE.Mesh(cGeo, cMat);
-            const worldY = tableY + 0.018 + cakeHeight + cHeight / 2;
+            const worldY = tableY + 0.017 + cakeHeight + cHeight / 2;
             cMesh.position.set(cakePos.x + pos.x, worldY, cakePos.z + pos.z);
             scene.add(cMesh);
 
@@ -1152,6 +1222,7 @@
                 }
             });
             scene.add(vaseModel);
+            renderer.shadowMap.needsUpdate = true;
         });
 
         // --- SCATTERED PETALS ---
@@ -1167,7 +1238,7 @@
             const rx = (Math.random() - 0.5) * 1.8;
             const rz = -0.15 + (Math.random() - 0.5) * 0.85;
             if (Math.hypot(rx, rz + 0.12) > 0.34) {
-                petal.position.set(rx, tableY + 0.006, rz);
+                petal.position.set(rx, tableY + 0.005, rz);
                 tableGroup.add(petal);
             }
         }
@@ -1180,7 +1251,7 @@
 
         function spawnConfetti() {
             const cGeo = new THREE.PlaneGeometry(0.018, 0.01);
-            for (let i = 0; i < 130; i++) {
+            for (let i = 0; i < 120; i++) {
                 const cMat = new THREE.MeshBasicMaterial({
                     color: confettiColors[i % confettiColors.length],
                     side: THREE.DoubleSide
@@ -1203,14 +1274,13 @@
             }
         }
 
-        // --- INTERACTIVE KNIFE DRAG & STRONG HAPTIC SLICING ---
-        let step = 0;
+        // --- INTERACTIVE KNIFE DRAG & BLOW BUTTON LOGIC ---
+        let step = 0; // 0: lit, 1: cut 1, 2: cut 2, 3: done
+        let isBlowingOut = false;
+        let blowProgress = 0;
         let sliceTargetOffset = 0;
         let sliceCurrentOffset = 0;
         let windTilt = 0;
-        let blowHoldFrames = 0;
-        let analyser = null;
-        let micData = null;
 
         let isDraggingKnife = false;
         let dragStartY = 0;
@@ -1226,7 +1296,7 @@
         const bgMusic = document.getElementById('bg-music');
         const gyroBtn = document.getElementById('gyro-btn');
 
-        const cakeTopWorldY = tableY + 0.018 + cakeHeight;
+        const cakeTopWorldY = tableY + 0.017 + cakeHeight;
 
         function triggerHaptic(pattern) {
             try {
@@ -1304,7 +1374,6 @@
                 }
 
                 if (currentCutDepth >= 0.96) {
-                    // Keep orbitControls locked until user lifts finger (onPointerUp) so camera never jumps!
                     isDraggingKnife = false;
                     triggerHaptic([60, 40, 80]);
 
@@ -1340,35 +1409,6 @@
         window.addEventListener('mousemove', onPointerMove);
         window.addEventListener('mouseup', onPointerUp);
 
-        // Request Mic (with Echo Cancellation to block speaker music) & Motion Permissions
-        async function requestAllPermissionsUpfront() {
-            try {
-                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                    const stream = await navigator.mediaDevices.getUserMedia({
-                        audio: {
-                            echoCancellation: true,
-                            noiseSuppression: true,
-                            autoGainControl: false
-                        }
-                    });
-                    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                    const source = audioCtx.createMediaStreamSource(stream);
-                    analyser = audioCtx.createAnalyser();
-                    analyser.fftSize = 256;
-                    source.connect(analyser);
-                    micData = new Uint8Array(analyser.frequencyBinCount);
-                }
-            } catch (e) {
-                hintText.textContent = 'Tap below to make a wish & blow out the candles 🕯️';
-            }
-
-            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-                try {
-                    await DeviceOrientationEvent.requestPermission();
-                } catch (e) {}
-            }
-        }
-
         gyroBtn.addEventListener('click', async () => {
             if (!useGyro) {
                 if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -1390,9 +1430,10 @@
             }
         });
 
-        function blowOutCandles() {
+        function finishBlowOut() {
             if (step !== 0) return;
             step = 1;
+            isBlowingOut = false;
             triggerHaptic([50, 30, 50]);
             for (let i = 0; i < 2; i++) {
                 if (flames[i]) {
@@ -1411,20 +1452,21 @@
             positionKnifeForCut(1);
         }
 
-        enterBtn.addEventListener('click', async () => {
-            enterBtn.disabled = true;
-            enterBtn.textContent = 'Requesting Access...';
-            await requestAllPermissionsUpfront();
-
+        enterBtn.addEventListener('click', () => {
             document.getElementById('intro-screen').classList.add('hidden');
             document.getElementById('top-bar').classList.add('visible');
             document.getElementById('bottom-ui').classList.add('visible');
-            bgMusic.volume = 0.09;
+            bgMusic.volume = 0.12;
             bgMusic.play().catch(() => {});
         });
 
         actionBtn.addEventListener('click', () => {
-            if (step === 0) blowOutCandles();
+            if (step === 0 && !isBlowingOut) {
+                isBlowingOut = true;
+                blowProgress = 0;
+                actionBtn.disabled = true;
+                actionBtn.textContent = '🌬️ Blowing...';
+            }
         });
 
         document.getElementById('close-wish').addEventListener('click', () => {
@@ -1445,33 +1487,12 @@
         renderer.setAnimationLoop(() => {
             const elapsed = clock.getElapsedTime();
 
-            // Wind-Specific Mic Detection (Ignores Speaker Music Melodies, Detects Real Breath Wind)
-            if (step === 0 && analyser && micData) {
-                analyser.getByteFrequencyData(micData);
-                let windSum = 0;
-                for (let i = 1; i <= 7; i++) windSum += micData[i];
-                const windEnergy = windSum / 7;
-
-                let midSum = 0;
-                for (let i = 12; i <= 35; i++) midSum += micData[i];
-                const midEnergy = midSum / 24;
-
-                // Real blowing has strong low-end wind rumble significantly higher than melodic mid-tones
-                const isBreathWind = windEnergy > 118 && (windEnergy - midEnergy) > 35;
-
-                if (windEnergy > 105 && (windEnergy - midEnergy) > 25) {
-                    windTilt = Math.min(windTilt + 0.08, 0.75);
-                    if (isBreathWind) {
-                        blowHoldFrames++;
-                        if (blowHoldFrames >= 12) {
-                            blowOutCandles();
-                        }
-                    } else {
-                        blowHoldFrames = Math.max(0, blowHoldFrames - 1);
-                    }
-                } else {
-                    windTilt *= 0.88;
-                    blowHoldFrames = Math.max(0, blowHoldFrames - 2);
+            // Smooth wind tilt animation when Blow Candles button is tapped
+            if (isBlowingOut && step === 0) {
+                blowProgress += 0.045;
+                windTilt = Math.min(blowProgress * 0.9, 0.85);
+                if (blowProgress >= 1.0) {
+                    finishBlowOut();
                 }
             } else {
                 windTilt *= 0.9;
