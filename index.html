@@ -216,7 +216,7 @@
 
     <!-- Bottom Interactive Controls -->
     <div id="bottom-ui">
-        <div id="hint-text">Blow strongly into your phone mic (or tap below) to blow out the candles 🕯️</div>
+        <div id="hint-text">Blow into your phone mic (or tap below) to blow out the candles 🕯️</div>
         <button id="action-btn">🌬️ Blow Candles</button>
     </div>
 
@@ -289,14 +289,14 @@
 
         const isMobilePortrait = window.innerWidth < window.innerHeight;
         const camera = new THREE.PerspectiveCamera(
-            isMobilePortrait ? 68 : 56,
+            isMobilePortrait ? 62 : 56,
             window.innerWidth / window.innerHeight,
             0.1,
             35
         );
-        // Pull camera slightly further back on mobile portrait so full table + banner + photos fit comfortably
-        const startCamZ = isMobilePortrait ? 2.55 : 1.98;
-        const startCamY = isMobilePortrait ? 1.62 : 1.54;
+        // Balanced middle distance on mobile portrait (between 1.92 and 2.55)
+        const startCamZ = isMobilePortrait ? 2.22 : 1.98;
+        const startCamY = isMobilePortrait ? 1.58 : 1.54;
         camera.position.set(0, startCamY, startCamZ);
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -308,20 +308,20 @@
         renderer.toneMappingExposure = 1.15;
         container.appendChild(renderer.domElement);
 
-        // --- ORBIT CONTROLS (Centered inside room so rotating NEVER pushes into walls or zooms in!) ---
+        // --- ORBIT CONTROLS ---
         const orbitControls = new OrbitControls(camera, renderer.domElement);
-        orbitControls.target.set(0, 1.32, -0.25);
+        orbitControls.target.set(0, 1.30, -0.25);
         orbitControls.enableDamping = true;
         orbitControls.dampingFactor = 0.06;
         orbitControls.enablePan = false;
-        orbitControls.minDistance = 1.15;
-        orbitControls.maxDistance = isMobilePortrait ? 2.85 : 2.35;
+        orbitControls.minDistance = 1.10;
+        orbitControls.maxDistance = isMobilePortrait ? 2.55 : 2.35;
         orbitControls.maxPolarAngle = Math.PI * 0.56;
         orbitControls.minPolarAngle = Math.PI * 0.25;
         orbitControls.update();
 
         let gyroControls = null;
-        let useGyro = false; // Default OFF as requested!
+        let useGyro = false; // Default OFF
 
         // --- LOADING MANAGER ---
         const loadingManager = new THREE.LoadingManager();
@@ -388,7 +388,7 @@
         scene.add(balloonSpot);
         scene.add(balloonSpot.target);
 
-        // --- SPACIOUS ROOM ARCHITECTURE (Plenty of clearance behind & beside camera so it never hits walls!) ---
+        // --- SPACIOUS ROOM ARCHITECTURE ---
         const roomGroup = new THREE.Group();
         scene.add(roomGroup);
 
@@ -1172,7 +1172,7 @@
         let sliceTargetOffset = 0;
         let sliceCurrentOffset = 0;
         let windTilt = 0;
-        let blowHoldFrames = 0; // Requires sustained strong blow, ignores brief background noise
+        let blowHoldFrames = 0;
         let analyser = null;
         let micData = null;
 
@@ -1261,7 +1261,6 @@
                 knifeWrapper.position.set(kx, THREE.MathUtils.lerp(startY, endY, currentCutDepth), kz);
                 knifeWrapper.rotation.x = 0.22 - currentCutDepth * 0.22;
 
-                // Strong tactile vibration pulse every 20% slice depth
                 const hapticStep = Math.floor(currentCutDepth * 5);
                 if (hapticStep > lastHapticStep) {
                     lastHapticStep = hapticStep;
@@ -1306,9 +1305,8 @@
         window.addEventListener('mousemove', onPointerMove);
         window.addEventListener('mouseup', onPointerUp);
 
-        // Request Mic & Motion Permissions right on the Entry Screen click!
+        // Request Mic & Motion Permissions right on the Entry Screen click
         async function requestAllPermissionsUpfront() {
-            // 1. Microphone Permission
             try {
                 if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
                     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1323,7 +1321,6 @@
                 hintText.textContent = 'Tap below to make a wish & blow out the candles 🕯️';
             }
 
-            // 2. iOS DeviceOrientation Permission (pre-authorized while keeping 360° default OFF)
             if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
                 try {
                     await DeviceOrientationEvent.requestPermission();
@@ -1381,7 +1378,7 @@
             document.getElementById('intro-screen').classList.add('hidden');
             document.getElementById('top-bar').classList.add('visible');
             document.getElementById('bottom-ui').classList.add('visible');
-            bgMusic.volume = 0.7;
+            bgMusic.volume = 0.35; // Soft background music volume (35%)
             bgMusic.play().catch(() => {});
         });
 
@@ -1395,7 +1392,7 @@
 
         window.addEventListener('resize', () => {
             const mobileP = window.innerWidth < window.innerHeight;
-            camera.fov = mobileP ? 68 : 56;
+            camera.fov = mobileP ? 62 : 56;
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1407,20 +1404,18 @@
         renderer.setAnimationLoop(() => {
             const elapsed = clock.getElapsedTime();
 
-            // Calibrated Mic Blow Detection: requires sustained strong blow, ignores small ambient noise!
+            // Balanced Mic Blow Detection
             if (step === 0 && analyser && micData) {
                 analyser.getByteFrequencyData(micData);
-                // Low-end wind rumble (bins 1..8) vs higher voice/ambient bins (20..60)
                 let windSum = 0;
                 for (let i = 1; i <= 8; i++) windSum += micData[i];
                 const windEnergy = windSum / 8;
 
-                if (windEnergy > 145) {
-                    windTilt = Math.min(windTilt + 0.06, 0.75);
-                    if (windEnergy > 175) {
+                if (windEnergy > 105) {
+                    windTilt = Math.min(windTilt + 0.08, 0.75);
+                    if (windEnergy > 132) {
                         blowHoldFrames++;
-                        // Must blow steadily for ~22 frames (~0.35s) so sudden clicks/claps don't trigger it
-                        if (blowHoldFrames >= 22) {
+                        if (blowHoldFrames >= 10) {
                             blowOutCandles();
                         }
                     } else {
