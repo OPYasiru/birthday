@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Happy Birthday Manika ✨</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎂</text></svg>">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Montserrat:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, html {
+            width: 100%; height: 100%; overflow: hidden;
+            background-color: #0d0a10;
+            font-family: 'Montserrat', sans-serif;
+            color: #fff;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: none;
+        }
+        #canvas-container { position: fixed; inset: 0; z-index: 1; }
+
+        /* Entry Overlay */
+        #intro-screen {
+            position: fixed; inset: 0; z-index: 20;
+            background: radial-gradient(circle at center, rgba(35, 22, 46, 0.96) 0%, rgba(12, 8, 16, 0.99) 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 24px;
+            transition: opacity 1.2s ease, visibility 1.2s ease;
+        }
+        #intro-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+        .subtitle {
+            font-size: 12px; letter-spacing: 4px; text-transform: uppercase;
+            color: #d4a5ff; margin-bottom: 12px;
+        }
+        .main-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: clamp(36px, 7vw, 64px);
+            font-weight: 600; line-height: 1.1;
+            color: #fff8f0;
+            text-shadow: 0 0 25px rgba(212, 165, 255, 0.45);
+            margin-bottom: 16px;
+        }
+        .desc {
+            font-size: 14px; color: #cfc6d8; max-width: 360px; line-height: 1.6;
+            margin-bottom: 32px;
+        }
+        #enter-btn {
+            padding: 15px 38px; border-radius: 50px;
+            border: 1px solid rgba(212, 165, 255, 0.6);
+            background: linear-gradient(135deg, rgba(142, 68, 173, 0.45), rgba(88, 36, 118, 0.7));
+            color: #fff; font-size: 14px; letter-spacing: 2px; text-transform: uppercase;
+            cursor: pointer; backdrop-filter: blur(10px);
+            box-shadow: 0 0 30px rgba(165, 94, 234, 0.35);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        #enter-btn:hover:not(:disabled) { transform: scale(1.05); box-shadow: 0 0 40px rgba(165, 94, 234, 0.65); }
+        #enter-btn:disabled { opacity: 0.6; cursor: wait; }
+        #loading-text { margin-top: 16px; font-size: 12px; color: #a89bb5; }
+
+        /* Small Top-Right 360 Toggle */
+        #top-bar {
+            position: fixed; top: 14px; right: 14px; z-index: 10;
+            pointer-events: none; opacity: 0; transition: opacity 1s ease;
+        }
+        #top-bar.visible { opacity: 1; }
+        .pill-btn {
+            pointer-events: auto;
+            background: rgba(24, 16, 32, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #f5ebff; padding: 6px 12px; border-radius: 20px;
+            font-size: 11px; letter-spacing: 0.5px; cursor: pointer;
+            backdrop-filter: blur(8px);
+            transition: background 0.2s;
+        }
+        .pill-btn.active { background: rgba(142, 68, 173, 0.65); border-color: rgba(212, 165, 255, 0.6); }
+
+        /* Bottom Interactive Action */
+        #bottom-ui {
+            position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+            z-index: 10; text-align: center; width: 92%; max-width: 420px;
+            opacity: 0; pointer-events: none; transition: opacity 1s ease;
+        }
+        #bottom-ui.visible { opacity: 1; pointer-events: auto; }
+        #hint-text {
+            font-size: 13px; color: #f7ecff; margin-bottom: 10px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.95);
+            background: rgba(20, 12, 28, 0.55);
+            padding: 8px 16px; border-radius: 20px;
+            backdrop-filter: blur(6px);
+            display: inline-block;
+        }
+        #action-btn {
+            display: block; margin: 6px auto 0;
+            padding: 14px 30px; border-radius: 50px; border: 1px solid rgba(255,255,255,0.2);
+            background: linear-gradient(135deg, #9b59b6, #6c3483);
+            color: #fff; font-size: 13.5px; font-weight: 500; letter-spacing: 0.8px;
+            box-shadow: 0 8px 25px rgba(108, 52, 131, 0.65), 0 0 15px rgba(255, 215, 160, 0.3);
+            cursor: pointer; transition: transform 0.2s ease, opacity 0.4s ease;
+        }
+        #action-btn:active { transform: scale(0.96); }
+
+        /* Wish Card Modal */
+        #wish-card {
+            position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            z-index: 15; width: 88%; max-width: 380px;
+            background: rgba(26, 17, 34, 0.88);
+            border: 1px solid rgba(212, 165, 255, 0.45);
+            border-radius: 20px; padding: 28px 24px;
+            text-align: center; backdrop-filter: blur(14px);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+            opacity: 0; visibility: hidden;
+            transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #wish-card.show { opacity: 1; visibility: visible; transform: translate(-50%, -50%) scale(1); }
+        #wish-card h2 {
+            font-family: 'Cormorant Garamond', serif; font-size: 32px;
+            color: #f7d9ff; margin-bottom: 12px;
+        }
+        #wish-card p { font-size: 13.5px; line-height: 1.7; color: #ece3f5; margin-bottom: 20px; }
+        #close-wish {
+            background: transparent; border: 1px solid rgba(255,255,255,0.3);
+            color: #fff; padding: 8px 22px; border-radius: 20px; font-size: 12px; cursor: pointer;
+        }
+    </style>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <!-- Intro Screen -->
+    <div id="intro-screen">
+        <div class="subtitle">A Little Virtual Surprise For You</div>
+        <h1 class="main-title">Happy Birthday,<br>Manika ✨</h1>
+        <p class="desc">Put on your headphones, look around the room, blow into your mic, and hold the knife to cut your cake.</p>
+        <button id="enter-btn" disabled>Loading Room...</button>
+        <div id="loading-text">Preparing candles & memories...</div>
+    </div>
+
+    <!-- Small Top-Right 360 Toggle -->
+    <div id="top-bar">
+        <button class="pill-btn active" id="gyro-btn">360°: ON</button>
+    </div>
+
+    <!-- Bottom Interactive Controls -->
+    <div id="bottom-ui">
+        <div id="hint-text">Blow into your phone mic (or tap below) to blow out the candles 🕯️</div>
+        <button id="action-btn">🌬️ Blow Candles</button>
+    </div>
+
+    <!-- Birthday Wish Card -->
+    <div id="wish-card">
+        <h2>Happy Birthday, Manika 💜</h2>
+        <p>Even though we can't be together in person today, I made this little space just for you. May your life always shine as bright and warm as these candles. I love you so much! — Rash</p>
+        <button id="close-wish">Continue Looking Around</button>
+    </div>
+
+    <!-- Background Music -->
+    <audio id="bg-music" src="assets/audio/bday_music.mp3" loop preload="auto"></audio>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+        import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+
+        // --- SMOOTH 360 GYROSCOPE CONTROLLER ---
+        class SmoothGyroControls {
+            constructor(object) {
+                this.object = object;
+                this.deviceOrientation = {};
+                this.screenOrientation = 0;
+                this.initialAlpha = null;
+                this.hasData = false;
+
+                this.onDeviceOrientationChange = (event) => {
+                    if (event.alpha === null || event.beta === null) return;
+                    this.hasData = true;
+                    this.deviceOrientation = event;
+                    if (this.initialAlpha === null) {
+                        this.initialAlpha = THREE.MathUtils.degToRad(event.alpha);
+                    }
+                };
+                this.onScreenOrientationChange = () => {
+                    this.screenOrientation = window.orientation || 0;
+                };
+                window.addEventListener('orientationchange', this.onScreenOrientationChange);
+                window.addEventListener('deviceorientation', this.onDeviceOrientationChange);
+                this.onScreenOrientationChange();
+            }
+            update() {
+                if (!this.hasData) return;
+                const alpha = THREE.MathUtils.degToRad(this.deviceOrientation.alpha) - (this.initialAlpha || 0);
+                const beta = THREE.MathUtils.degToRad(this.deviceOrientation.beta);
+                const gamma = THREE.MathUtils.degToRad(this.deviceOrientation.gamma);
+                const orient = this.screenOrientation ? THREE.MathUtils.degToRad(this.screenOrientation) : 0;
+
+                const zee = new THREE.Vector3(0, 0, 1);
+                const euler = new THREE.Euler();
+                const q0 = new THREE.Quaternion();
+                const q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+
+                euler.set(beta, alpha, -gamma, 'YXZ');
+                const targetQuat = new THREE.Quaternion().setFromEuler(euler);
+                targetQuat.multiply(q1);
+                targetQuat.multiply(q0.setFromAxisAngle(zee, -orient));
+                this.object.quaternion.slerp(targetQuat, 0.14);
+            }
+        }
+
+        // --- SCENE & RENDERER SETUP ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0c0910);
+        scene.fog = new THREE.FogExp2(0x0c0910, 0.048);
+
+        const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 30);
+        camera.position.set(0, 1.54, 1.92);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        container.appendChild(renderer.domElement);
+
+        // --- ORBIT CONTROLS ---
+        const orbitControls = new OrbitControls(camera, renderer.domElement);
+        orbitControls.target.set(0, 1.25, -0.35);
+        orbitControls.enableDamping = true;
+        orbitControls.dampingFactor = 0.06;
+        orbitControls.enablePan = false;
+        orbitControls.minDistance = 0.85;
+        orbitControls.maxDistance = 2.45;
+        orbitControls.maxPolarAngle = Math.PI * 0.56;
+        orbitControls.minPolarAngle = Math.PI * 0.24;
+        orbitControls.update();
+
+        let gyroControls = null;
+        let useGyro = true;
+
+        // --- LOADING MANAGER ---
+        const loadingManager = new THREE.LoadingManager();
+        const enterBtn = document.getElementById('enter-btn');
+        const loadingText = document.getElementById('loading-text');
+
+        loadingManager.onProgress = (url, loaded, total) => {
+            const pct = Math.round((loaded / total) * 100);
+            loadingText.textContent = `Loading atmosphere... ${pct}%`;
+        };
+        loadingManager.onLoad = () => {
+            enterBtn.disabled = false;
+            enterBtn.textContent = '✨ Enter Room';
+            loadingText.textContent = 'Ready for Manika';
+        };
+
+        const texLoader = new THREE.TextureLoader(loadingManager);
+        const gltfLoader = new GLTFLoader(loadingManager);
+        const fontLoader = new FontLoader(loadingManager);
+
+        function loadTex(path, isColor = true, repeatX = 1, repeatY = 1) {
+            const tex = texLoader.load(path);
+            if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+            if (repeatX !== 1 || repeatY !== 1) {
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                tex.repeat.set(repeatX, repeatY);
+            }
+            return tex;
+        }
+
+        // --- TEXTURES ---
+        const wallDiff = loadTex('assets/textures/wall_diff.jpg', true, 3, 2);
+        const wallArm = loadTex('assets/textures/wall_arm.jpg', false, 3, 2);
+        const wallBump = loadTex('assets/textures/wall_bump.png', false, 3, 2);
+
+        const tableDiff = loadTex('assets/textures/table_diff.jpg', true, 2, 2);
+        const tableArm = loadTex('assets/textures/table_arm.jpg', false, 2, 2);
+        const tableBump = loadTex('assets/textures/table_bump.png', false, 2, 2);
+
+        const cakePattern = loadTex('assets/textures/cake_pattern.jpg', true, 1, 1);
+        const ribbon1Tex = loadTex('assets/images/ribbon1.png', true);
+        const ribbon2Tex = loadTex('assets/images/ribbon2.png', true);
+
+        // --- LIGHTING ---
+        const ambientLight = new THREE.AmbientLight(0x362845, 0.75);
+        scene.add(ambientLight);
+
+        const hemiLight = new THREE.HemisphereLight(0xfff2e2, 0x241830, 0.65);
+        scene.add(hemiLight);
+
+        const roomWarmLight = new THREE.PointLight(0xffcb92, 1.75, 10, 1.3);
+        roomWarmLight.position.set(0, 2.55, 1.45);
+        roomWarmLight.castShadow = true;
+        roomWarmLight.shadow.mapSize.set(1024, 1024);
+        roomWarmLight.shadow.bias = -0.0005;
+        scene.add(roomWarmLight);
+
+        const balloonSpot = new THREE.SpotLight(0xfff4de, 2.4, 7, Math.PI / 3, 0.5, 1);
+        balloonSpot.position.set(0, 3.25, 0.9);
+        balloonSpot.target.position.set(0, 2.5, -1.4);
+        scene.add(balloonSpot);
+        scene.add(balloonSpot.target);
+
+        // --- ROOM ARCHITECTURE ---
+        const roomGroup = new THREE.Group();
+        scene.add(roomGroup);
+
+        const wallMat = new THREE.MeshStandardMaterial({
+            map: wallDiff,
+            roughnessMap: wallArm,
+            aoMap: wallArm,
+            bumpMap: wallBump,
+            bumpScale: 0.015,
+            roughness: 0.88,
+            color: 0xf4efe8
+        });
+
+        const backWall = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), wallMat);
+        backWall.position.set(0, 2.2, -1.45);
+        backWall.receiveShadow = true;
+        roomGroup.add(backWall);
+
+        const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), wallMat);
+        leftWall.rotation.y = Math.PI / 2;
+        leftWall.position.set(-4.2, 2.2, 2.5);
+        leftWall.receiveShadow = true;
+        roomGroup.add(leftWall);
+
+        const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), wallMat);
+        rightWall.rotation.y = -Math.PI / 2;
+        rightWall.position.set(4.2, 2.2, 2.5);
+        rightWall.receiveShadow = true;
+        roomGroup.add(rightWall);
+
+        const frontWall = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), wallMat);
+        frontWall.rotation.y = Math.PI;
+        frontWall.position.set(0, 2.2, 5.8);
+        roomGroup.add(frontWall);
+
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x1a1320, roughness: 0.8 });
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = 0;
+        roomGroup.add(floor);
+
+        const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), wallMat);
+        ceiling.rotation.x = Math.PI / 2;
+        ceiling.position.y = 4.5;
+        roomGroup.add(ceiling);
+
+        // --- REAL PHOTO-REALISTIC SATIN RIBBON BOW HELPER (Using user's ribbon1.png) ---
+        const satinBandMat = new THREE.MeshStandardMaterial({
+            color: 0x5b2c6f,
+            roughness: 0.35,
+            metalness: 0.2
+        });
+
+        const realRibbonBowMat = new THREE.MeshStandardMaterial({
+            map: ribbon1Tex,
+            transparent: true,
+            alphaTest: 0.15,
+            roughness: 0.35,
+            metalness: 0.15,
+            side: THREE.DoubleSide
+        });
+
+        function createRealSatinBowMesh(width = 0.085, height = 0.075) {
+            const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), realRibbonBowMat);
+            // Shift slightly downward so the knot aligns cleanly with the tie point
+            mesh.position.y = -height * 0.28;
+            return mesh;
+        }
+
+        // --- INFLATED 3D FOIL BALLOON LETTERS ("HAPPY BIRTHDAY MANIKA") ---
+        function createFoilCrinkleTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#808080';
+            ctx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 450; i++) {
+                const x = Math.random() * 256;
+                const y = Math.random() * 256;
+                const r = 3 + Math.random() * 12;
+                const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+                grad.addColorStop(0, Math.random() > 0.5 ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.28)');
+                grad.addColorStop(1, 'rgba(128,128,128,0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            const t = new THREE.CanvasTexture(c);
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            t.repeat.set(5, 5);
+            return t;
+        }
+
+        const foilBump = createFoilCrinkleTexture();
+        const foilGoldMat = new THREE.MeshPhysicalMaterial({
+            color: 0xffd76e,
+            emissive: 0x3a2504,
+            emissiveIntensity: 0.35,
+            metalness: 0.75,
+            roughness: 0.18,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.1,
+            bumpMap: foilBump,
+            bumpScale: 0.004
+        });
+
+        fontLoader.load('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json', (font) => {
+            const lines = [
+                { text: 'HAPPY', y: 2.54, size: 0.13 },
+                { text: 'BIRTHDAY', y: 2.33, size: 0.13 },
+                { text: 'MANIKA', y: 2.11, size: 0.14 }
+            ];
+
+            lines.forEach(line => {
+                const chars = line.text.split('');
+                const spacing = line.size * 0.96;
+                const totalW = (chars.length - 1) * spacing;
+
+                chars.forEach((ch, idx) => {
+                    const geo = new TextGeometry(ch, {
+                        font: font,
+                        size: line.size,
+                        height: 0.025,
+                        curveSegments: 14,
+                        bevelEnabled: true,
+                        bevelThickness: 0.032,
+                        bevelSize: 0.022,
+                        bevelOffset: -0.004,
+                        bevelSegments: 12
+                    });
+                    geo.computeBoundingBox();
+                    const cw = geo.boundingBox.max.x - geo.boundingBox.min.x;
+                    geo.translate(-cw / 2, 0, 0);
+
+                    const letterGroup = new THREE.Group();
+                    const letterMesh = new THREE.Mesh(geo, foilGoldMat);
+                    letterMesh.castShadow = true;
+                    letterGroup.add(letterMesh);
+
+                    const tailMesh = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.016, 0.022, 0.004),
+                        foilGoldMat
+                    );
+                    tailMesh.position.set(0, -0.012, 0.01);
+                    letterGroup.add(tailMesh);
+
+                    letterGroup.position.set(
+                        -totalW / 2 + idx * spacing,
+                        line.y,
+                        -1.41
+                    );
+                    letterGroup.rotation.z = (Math.random() - 0.5) * 0.11;
+                    letterGroup.rotation.y = (Math.random() - 0.5) * 0.08;
+                    roomGroup.add(letterGroup);
+                });
+            });
+        });
+
+        // --- REALISTIC SOFT SATIN GOLD & WHITE BALLOON GARLAND ---
+        const satinGoldMat = new THREE.MeshPhysicalMaterial({
+            color: 0xf2c64d,
+            emissive: 0x332205,
+            emissiveIntensity: 0.25,
+            metalness: 0.22,
+            roughness: 0.24,
+            clearcoat: 0.85,
+            clearcoatRoughness: 0.15
+        });
+
+        const warmCreamMat = new THREE.MeshPhysicalMaterial({
+            color: 0xfbf4e4,
+            metalness: 0.05,
+            roughness: 0.28,
+            clearcoat: 0.75,
+            clearcoatRoughness: 0.18
+        });
+
+        const pureWhiteMat = new THREE.MeshPhysicalMaterial({
+            color: 0xffffff,
+            metalness: 0.02,
+            roughness: 0.25,
+            clearcoat: 0.8,
+            clearcoatRoughness: 0.15
+        });
+
+        const balloonMats = [satinGoldMat, pureWhiteMat, warmCreamMat, pureWhiteMat, satinGoldMat];
+        const smoothSphereGeo = new THREE.SphereGeometry(1, 28, 28);
+        const knotGeo = new THREE.ConeGeometry(0.14, 0.18, 12);
+
+        const archGroup = new THREE.Group();
+        roomGroup.add(archGroup);
+
+        for (let i = 0; i < 95; i++) {
+            const t = i / 94;
+            let bx, by, bz;
+
+            if (t < 0.62) {
+                const u = t / 0.62;
+                bx = -1.62 + u * 3.28;
+                by = 2.86 + Math.sin(u * Math.PI) * 0.42 + (Math.random() - 0.5) * 0.22;
+            } else {
+                const u = (t - 0.62) / 0.38;
+                bx = 1.66 + Math.sin(u * Math.PI * 0.85) * 0.18 + (Math.random() - 0.5) * 0.22;
+                by = 2.86 - u * 2.02;
+            }
+            bz = -1.30 + (Math.random() - 0.5) * 0.22;
+
+            const isFiller = i % 3 === 0;
+            const r = isFiller ? (0.048 + Math.random() * 0.024) : (0.085 + Math.random() * 0.038);
+            const mat = balloonMats[i % balloonMats.length];
+
+            const bGroup = new THREE.Group();
+            const bMesh = new THREE.Mesh(smoothSphereGeo, mat);
+            bMesh.scale.set(r, r * 1.08, r);
+            bMesh.castShadow = true;
+            bGroup.add(bMesh);
+
+            const knot = new THREE.Mesh(knotGeo, mat);
+            knot.scale.setScalar(r);
+            knot.position.y = -r * 1.08;
+            bGroup.add(knot);
+
+            bGroup.position.set(bx, by, bz);
+            bGroup.rotation.set(
+                (Math.random() - 0.5) * 0.6,
+                Math.random() * Math.PI,
+                (Math.random() - 0.5) * 0.7
+            );
+            archGroup.add(bGroup);
+        }
+
+        // --- RIBBON BOWS ON BACK WALL ---
+        const ribbonPositions = [
+            { x: -1.68, y: 2.68, s: 0.28, t: 1, r: 0.08 },
+            { x: -0.92, y: 2.66, s: 0.25, t: 2, r: -0.06 },
+            { x: -1.62, y: 1.98, s: 0.27, t: 2, r: 0.05 },
+            { x: -0.98, y: 1.82, s: 0.25, t: 1, r: -0.05 },
+            { x: -0.46, y: 1.88, s: 0.24, t: 2, r: 0.06 },
+            { x:  0.48, y: 1.86, s: 0.24, t: 1, r: -0.06 },
+            { x:  0.96, y: 1.92, s: 0.26, t: 2, r: 0.05 },
+            { x:  1.18, y: 2.56, s: 0.27, t: 1, r: -0.05 }
+        ];
+
+        ribbonPositions.forEach(p => {
+            const mat = new THREE.MeshStandardMaterial({
+                map: p.t === 1 ? ribbon1Tex : ribbon2Tex,
+                transparent: true,
+                alphaTest: 0.1,
+                roughness: 0.45,
+                metalness: 0.15
+            });
+            const bow = new THREE.Mesh(new THREE.PlaneGeometry(p.s, p.s * 1.25), mat);
+            bow.position.set(p.x, p.y, -1.43);
+            bow.rotation.z = p.r;
+            roomGroup.add(bow);
+        });
+
+        // --- SCATTERED COLLAGE POLAROID MEMORIES WALL (7 Photos) ---
+        const photoLayouts = [
+            { file: 'photo1.jpg', x: -1.28, y: 2.44, z: -1.41, rot:  0.11 },
+            { file: 'photo2.jpg', x: -1.32, y: 1.48, z: -1.41, rot: -0.09 },
+            { file: 'photo3.jpg', x: -0.78, y: 1.66, z: -1.41, rot:  0.07 },
+            { file: 'photo4.jpg', x: -0.26, y: 1.38, z: -1.41, rot: -0.06 },
+            { file: 'photo5.jpg', x:  0.24, y: 1.64, z: -1.41, rot:  0.08 },
+            { file: 'photo6.jpg', x:  0.76, y: 1.40, z: -1.41, rot: -0.08 },
+            { file: 'photo7.jpg', x:  1.24, y: 1.68, z: -1.41, rot:  0.10 }
+        ];
+
+        photoLayouts.forEach(item => {
+            texLoader.load(`assets/images/${item.file}`, (tex) => {
+                tex.colorSpace = THREE.SRGBColorSpace;
+                const aspect = tex.image.width / tex.image.height;
+                const baseH = 0.27;
+                const photoW = Math.min(baseH * aspect, 0.30);
+                const photoH = photoW / aspect;
+
+                const frameGroup = new THREE.Group();
+
+                const frameMat = new THREE.MeshStandardMaterial({ color: 0xfcf9f5, roughness: 0.65 });
+                const frameMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(photoW + 0.028, photoH + 0.06, 0.008),
+                    frameMat
+                );
+                frameMesh.castShadow = true;
+                frameGroup.add(frameMesh);
+
+                const photoMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 });
+                const photoMesh = new THREE.Mesh(new THREE.PlaneGeometry(photoW, photoH), photoMat);
+                photoMesh.position.set(0, 0.013, 0.005);
+                frameGroup.add(photoMesh);
+
+                const pinMat = new THREE.MeshStandardMaterial({ color: 0x7d3c98, roughness: 0.4 });
+                const pin = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 12), pinMat);
+                pin.position.set(0, (photoH + 0.06) / 2 - 0.008, 0.008);
+                frameGroup.add(pin);
+
+                frameGroup.position.set(item.x, item.y, item.z);
+                frameGroup.rotation.z = item.rot;
+                roomGroup.add(frameGroup);
+            });
+        });
+
+        // --- DRAPED WHITE TABLE ---
+        const tableY = 0.78;
+        const tableGroup = new THREE.Group();
+        scene.add(tableGroup);
+
+        const clothMat = new THREE.MeshStandardMaterial({
+            map: tableDiff,
+            roughnessMap: tableArm,
+            aoMap: tableArm,
+            bumpMap: tableBump,
+            bumpScale: 0.012,
+            roughness: 0.85,
+            color: 0xfaf7f2
+        });
+
+        const tableMesh = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.78, 1.35), clothMat);
+        tableMesh.position.set(0, tableY / 2, -0.25);
+        tableMesh.receiveShadow = true;
+        tableMesh.castShadow = true;
+        tableGroup.add(tableMesh);
+
+        const runnerGeo = new THREE.PlaneGeometry(2.55, 0.65, 32, 16);
+        const posAttr = runnerGeo.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+            const x = posAttr.getX(i);
+            const y = posAttr.getY(i);
+            const ripple = Math.sin(x * 14) * 0.004 + Math.cos(y * 18) * 0.003;
+            posAttr.setZ(i, ripple);
+        }
+        runnerGeo.computeVertexNormals();
+        const runnerMesh = new THREE.Mesh(runnerGeo, clothMat);
+        runnerMesh.rotation.x = -Math.PI / 2;
+        runnerMesh.position.set(0, tableY + 0.004, -0.18);
+        runnerMesh.receiveShadow = true;
+        tableGroup.add(runnerMesh);
+
+        // --- WOVEN PLACEMAT & CAKE BOARD ---
+        const cakePos = new THREE.Vector3(0, tableY, -0.12);
+
+        const matGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.006, 48);
+        const wovenMat = new THREE.MeshStandardMaterial({
+            color: 0xd9cbb8,
+            bumpMap: tableBump,
+            bumpScale: 0.02,
+            roughness: 0.92
+        });
+        const placemat = new THREE.Mesh(matGeo, wovenMat);
+        placemat.position.set(cakePos.x, tableY + 0.005, cakePos.z);
+        placemat.receiveShadow = true;
+        tableGroup.add(placemat);
+
+        const boardGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.012, 48);
+        const boardMat = new THREE.MeshStandardMaterial({
+            color: 0x9c6644,
+            roughness: 0.3,
+            metalness: 0.35
+        });
+        const cakeBoard = new THREE.Mesh(boardGeo, boardMat);
+        cakeBoard.position.set(cakePos.x, tableY + 0.012, cakePos.z);
+        cakeBoard.receiveShadow = true;
+        cakeBoard.castShadow = true;
+        tableGroup.add(cakeBoard);
+
+        // --- FLORAL CAKE ---
+        function createCakeInsideTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#f5e2bc';
+            ctx.fillRect(0, 0, 512, 512);
+
+            for (let i = 0; i < 1800; i++) {
+                ctx.fillStyle = Math.random() > 0.4 ? 'rgba(210, 175, 115, 0.45)' : 'rgba(255, 248, 230, 0.5)';
+                ctx.beginPath();
+                ctx.arc(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.fillStyle = '#d7bde2';
+            ctx.fillRect(0, 225, 512, 62);
+            ctx.fillStyle = '#f8f4fc';
+            ctx.fillRect(0, 220, 512, 8);
+            ctx.fillRect(0, 284, 512, 8);
+
+            ctx.fillStyle = '#fcf9f5';
+            ctx.fillRect(0, 0, 512, 22);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        const cakeGroup = new THREE.Group();
+        cakeGroup.position.set(cakePos.x, tableY + 0.018, cakePos.z);
+        scene.add(cakeGroup);
+
+        const cakeRadius = 0.185;
+        const cakeHeight = 0.145;
+        const sliceAngle = Math.PI / 4.5;
+
+        const sideTex = cakePattern.clone();
+        sideTex.wrapS = sideTex.wrapT = THREE.RepeatWrapping;
+        sideTex.repeat.set(6, 1);
+        sideTex.needsUpdate = true;
+
+        const topTex = cakePattern.clone();
+        topTex.wrapS = topTex.wrapT = THREE.ClampToEdgeWrapping;
+        topTex.needsUpdate = true;
+
+        const cakeOuterMat = new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.65, metalness: 0.02 });
+        const cakeTopMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.65, metalness: 0.02 });
+        const cakeInsideMat = new THREE.MeshStandardMaterial({
+            map: createCakeInsideTexture(),
+            roughness: 0.85,
+            side: THREE.DoubleSide
+        });
+
+        const mainThetaStart = sliceAngle / 2;
+        const mainThetaLength = Math.PI * 2 - sliceAngle;
+        const mainCakeGeo = new THREE.CylinderGeometry(
+            cakeRadius, cakeRadius, cakeHeight, 48, 1, false, mainThetaStart, mainThetaLength
+        );
+        const mainCakeMesh = new THREE.Mesh(mainCakeGeo, [cakeOuterMat, cakeTopMat, cakeTopMat]);
+        mainCakeMesh.position.y = cakeHeight / 2;
+        mainCakeMesh.castShadow = true;
+        mainCakeMesh.receiveShadow = true;
+        cakeGroup.add(mainCakeMesh);
+
+        const cutFaceGeo = new THREE.PlaneGeometry(cakeRadius, cakeHeight);
+        const cutFace1 = new THREE.Mesh(cutFaceGeo, cakeInsideMat);
+        cutFace1.position.set(
+            Math.sin(mainThetaStart) * (cakeRadius / 2),
+            cakeHeight / 2,
+            Math.cos(mainThetaStart) * (cakeRadius / 2)
+        );
+        cutFace1.rotation.y = mainThetaStart - Math.PI / 2;
+        cakeGroup.add(cutFace1);
+
+        const endAngle = mainThetaStart + mainThetaLength;
+        const cutFace2 = new THREE.Mesh(cutFaceGeo, cakeInsideMat);
+        cutFace2.position.set(
+            Math.sin(endAngle) * (cakeRadius / 2),
+            cakeHeight / 2,
+            Math.cos(endAngle) * (cakeRadius / 2)
+        );
+        cutFace2.rotation.y = endAngle + Math.PI / 2;
+        cakeGroup.add(cutFace2);
+
+        const sliceGroup = new THREE.Group();
+        const sliceGeo = new THREE.CylinderGeometry(
+            cakeRadius, cakeRadius, cakeHeight, 16, 1, false, -sliceAngle / 2, sliceAngle
+        );
+        const sliceMesh = new THREE.Mesh(sliceGeo, [cakeOuterMat, cakeTopMat, cakeTopMat]);
+        sliceMesh.position.y = cakeHeight / 2;
+        sliceMesh.castShadow = true;
+        sliceMesh.receiveShadow = true;
+        sliceGroup.add(sliceMesh);
+
+        const sFace1 = new THREE.Mesh(cutFaceGeo, cakeInsideMat);
+        sFace1.position.set(
+            Math.sin(-sliceAngle / 2) * (cakeRadius / 2),
+            cakeHeight / 2,
+            Math.cos(-sliceAngle / 2) * (cakeRadius / 2)
+        );
+        sFace1.rotation.y = -sliceAngle / 2 + Math.PI / 2;
+        sliceGroup.add(sFace1);
+
+        const sFace2 = new THREE.Mesh(cutFaceGeo, cakeInsideMat);
+        sFace2.position.set(
+            Math.sin(sliceAngle / 2) * (cakeRadius / 2),
+            cakeHeight / 2,
+            Math.cos(sliceAngle / 2) * (cakeRadius / 2)
+        );
+        sFace2.rotation.y = sliceAngle / 2 - Math.PI / 2;
+        sliceGroup.add(sFace2);
+
+        cakeGroup.add(sliceGroup);
+
+        // --- INTERACTIVE 3D BUTTER KNIFE (butter_knife.glb) WITH REAL SATIN RIBBON BOW ---
+        const knifeWrapper = new THREE.Group();
+        const knifeHitBox = new THREE.Mesh(
+            new THREE.BoxGeometry(0.14, 0.12, 0.32),
+            new THREE.MeshBasicMaterial({ visible: false })
+        );
+        knifeWrapper.add(knifeHitBox);
+
+        gltfLoader.load('assets/models/butter_knife.glb', (gltf) => {
+            const rawKnife = gltf.scene;
+            const box = new THREE.Box3().setFromObject(rawKnife);
+            const size = new THREE.Vector3();
+            box.getSize(size);
+
+            const maxDim = Math.max(size.x, size.y, size.z) || 1;
+            const scale = 0.26 / maxDim;
+            rawKnife.scale.setScalar(scale);
+
+            if (size.x > size.z) {
+                rawKnife.rotation.y = Math.PI / 2;
+            }
+            // Flip blade edge downward so it slices cleanly into the cake
+            rawKnife.rotation.z = Math.PI;
+
+            const newBox = new THREE.Box3().setFromObject(rawKnife);
+            const center = new THREE.Vector3();
+            newBox.getCenter(center);
+            rawKnife.position.sub(center);
+
+            rawKnife.traverse((c) => {
+                if (c.isMesh) {
+                    c.castShadow = true;
+                    c.receiveShadow = true;
+                }
+            });
+
+            knifeWrapper.add(rawKnife);
+
+            // Real Satin Ribbon Bow (ribbon1.png) tied around the Knife Handle!
+            const knifeBow = createRealSatinBowMesh(0.085, 0.075);
+            knifeBow.position.set(0, 0.008, 0.06);
+            knifeBow.rotation.x = -0.35;
+            knifeWrapper.add(knifeBow);
+        });
+
+        const guideLineMat = new THREE.MeshBasicMaterial({
+            color: 0xe8b4ff,
+            transparent: true,
+            opacity: 0.75
+        });
+        const cutGuideLine = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.003, cakeRadius), guideLineMat);
+        cutGuideLine.visible = false;
+        scene.add(cutGuideLine);
+
+        knifeWrapper.visible = false;
+        scene.add(knifeWrapper);
+
+        // --- REALISTIC GLASS HOLDERS & CANDLES WITH REAL SATIN RIBBON BOWS ---
+        const flames = [];
+        const candleLights = [];
+        const smokeParticles = [];
+
+        const glassMat = new THREE.MeshPhysicalMaterial({
+            color: 0xdbe9f4,
+            transparent: true,
+            opacity: 0.42,
+            roughness: 0.08,
+            metalness: 0.15,
+            reflectivity: 1.0,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.05,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        });
+
+        const glassRimMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.65,
+            roughness: 0.1,
+            metalness: 0.5
+        });
+
+        function createRealisticGlassHolder(x, y, z, radiusTop, radiusBot, height) {
+            const gGroup = new THREE.Group();
+            const body = new THREE.Mesh(
+                new THREE.CylinderGeometry(radiusTop, radiusBot, height, 32, 1, true),
+                glassMat
+            );
+            body.position.y = height / 2;
+            gGroup.add(body);
+
+            const topDisk = new THREE.Mesh(
+                new THREE.CylinderGeometry(radiusTop, radiusTop, 0.008, 32),
+                glassMat
+            );
+            topDisk.position.y = height - 0.004;
+            gGroup.add(topDisk);
+
+            const topRim = new THREE.Mesh(new THREE.TorusGeometry(radiusTop, 0.0022, 8, 32), glassRimMat);
+            topRim.rotation.x = Math.PI / 2;
+            topRim.position.y = height;
+            gGroup.add(topRim);
+
+            const botRim = new THREE.Mesh(new THREE.TorusGeometry(radiusBot, 0.0025, 8, 32), glassRimMat);
+            botRim.rotation.x = Math.PI / 2;
+            botRim.position.y = 0.002;
+            gGroup.add(botRim);
+
+            gGroup.position.set(x, y, z);
+            scene.add(gGroup);
+        }
+
+        function createFlame(x, y, z, scale = 1, hasLight = false) {
+            const flameGeo = new THREE.ConeGeometry(0.008 * scale, 0.028 * scale, 12);
+            flameGeo.translate(0, 0.014 * scale, 0);
+            const flameMat = new THREE.MeshBasicMaterial({ color: 0xffdf8e });
+            const flame = new THREE.Mesh(flameGeo, flameMat);
+            flame.position.set(x, y, z);
+
+            const haloCanvas = document.createElement('canvas');
+            haloCanvas.width = 64; haloCanvas.height = 64;
+            const ctx = haloCanvas.getContext('2d');
+            const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+            grad.addColorStop(0, 'rgba(255, 220, 130, 0.95)');
+            grad.addColorStop(0.4, 'rgba(255, 145, 50, 0.35)');
+            grad.addColorStop(1, 'rgba(255, 100, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 64, 64);
+
+            const haloTex = new THREE.CanvasTexture(haloCanvas);
+            const spriteMat = new THREE.SpriteMaterial({
+                map: haloTex, blending: THREE.AdditiveBlending, depthWrite: false
+            });
+            const halo = new THREE.Sprite(spriteMat);
+            halo.scale.set(0.14 * scale, 0.14 * scale, 1);
+            halo.position.y = 0.015 * scale;
+            flame.add(halo);
+
+            scene.add(flame);
+            flames.push({ mesh: flame, baseScale: scale, phase: Math.random() * 10 });
+
+            if (hasLight) {
+                const pLight = new THREE.PointLight(0xffaa44, 1.35, 3.2, 1.8);
+                pLight.position.set(x, y + 0.04, z);
+                scene.add(pLight);
+                candleLights.push({ light: pLight, baseIntensity: 1.35, phase: Math.random() * 10 });
+            }
+        }
+
+        // Cake Candles
+        const cakeCandlePositions = [
+            { x: -0.022, z: -0.025 },
+            { x:  0.022, z: -0.025 }
+        ];
+        cakeCandlePositions.forEach((pos, idx) => {
+            const cHeight = 0.075;
+            const cGeo = new THREE.CylinderGeometry(0.004, 0.0045, cHeight, 12);
+            const cMat = new THREE.MeshStandardMaterial({ color: 0xf7f2fa, roughness: 0.3, metalness: 0.2 });
+            const cMesh = new THREE.Mesh(cGeo, cMat);
+            const worldY = tableY + 0.018 + cakeHeight + cHeight / 2;
+            cMesh.position.set(cakePos.x + pos.x, worldY, cakePos.z + pos.z);
+            scene.add(cMesh);
+
+            createFlame(cakePos.x + pos.x, worldY + cHeight / 2, cakePos.z + pos.z, 0.85, idx === 0);
+        });
+
+        // Tall Taper Candles with Real Satin Ribbon Bow (ribbon1.png)
+        const tableCandles = [
+            { x: -0.58, z: -0.35, color: 0xf3e9d2, h: 0.22, light: true },
+            { x: -0.44, z:  0.14, color: 0x7d3c98, h: 0.24, light: false },
+            { x:  0.46, z:  0.12, color: 0x884ea0, h: 0.23, light: true },
+            { x:  0.64, z: -0.32, color: 0x9b59b6, h: 0.21, light: false }
+        ];
+
+        tableCandles.forEach(tc => {
+            const glassH = 0.11;
+            createRealisticGlassHolder(tc.x, tableY, tc.z, 0.042, 0.046, glassH);
+
+            const taperMesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.009, 0.012, tc.h, 16),
+                new THREE.MeshStandardMaterial({ color: tc.color, roughness: 0.35 })
+            );
+            const candleBaseY = tableY + glassH;
+            taperMesh.position.set(tc.x, candleBaseY + tc.h / 2, tc.z);
+            taperMesh.castShadow = true;
+            scene.add(taperMesh);
+
+            // Satin Ribbon Band + Real Photo-Realistic Satin Bow (ribbon1.png)
+            const tieY = candleBaseY + tc.h * 0.66;
+            const band = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.0112, 0.0112, 0.008, 16),
+                satinBandMat
+            );
+            band.position.set(tc.x, tieY, tc.z);
+            scene.add(band);
+
+            const candleBow = createRealSatinBowMesh(0.095, 0.085);
+            candleBow.position.set(tc.x, tieY - 0.022, tc.z + 0.012);
+            scene.add(candleBow);
+
+            createFlame(tc.x, candleBaseY + tc.h, tc.z, 1.15, tc.light);
+        });
+
+        // Votive Glass Cups
+        const votives = [
+            { x: -0.26, z: -0.42 },
+            { x:  0.24, z: -0.38 },
+            { x:  0.02, z:  0.26 }
+        ];
+        votives.forEach(v => {
+            createRealisticGlassHolder(v.x, tableY, v.z, 0.032, 0.028, 0.055);
+            const wax = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.027, 0.025, 0.032, 20),
+                new THREE.MeshStandardMaterial({ color: 0xfff5e4, roughness: 0.5 })
+            );
+            wax.position.set(v.x, tableY + 0.017, v.z);
+            scene.add(wax);
+            createFlame(v.x, tableY + 0.035, v.z, 0.75, false);
+        });
+
+        // --- LOAD GLASS VASE WITH FLOWERS ---
+        gltfLoader.load('assets/models/vase.glb', (gltf) => {
+            const vaseModel = gltf.scene;
+            const box = new THREE.Box3().setFromObject(vaseModel);
+            const size = new THREE.Vector3();
+            box.getSize(size);
+
+            const targetHeight = 0.48;
+            const scaleFactor = targetHeight / (size.y || 1);
+            vaseModel.scale.setScalar(scaleFactor);
+
+            const scaledBox = new THREE.Box3().setFromObject(vaseModel);
+            const center = new THREE.Vector3();
+            scaledBox.getCenter(center);
+
+            vaseModel.position.set(
+                0.76 - center.x,
+                tableY - scaledBox.min.y,
+                -0.12 - center.z
+            );
+
+            vaseModel.traverse((child) => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                }
+            });
+            scene.add(vaseModel);
+        });
+
+        // --- SCATTERED PETALS ---
+        const petalGeo = new THREE.CircleGeometry(0.016, 7);
+        const petalMat = new THREE.MeshStandardMaterial({
+            color: 0x5b2c6f, roughness: 0.7, side: THREE.DoubleSide
+        });
+        for (let i = 0; i < 28; i++) {
+            const petal = new THREE.Mesh(petalGeo, petalMat);
+            petal.rotation.x = -Math.PI / 2;
+            petal.rotation.z = Math.random() * Math.PI * 2;
+            petal.scale.set(1, 0.7, 1);
+            const rx = (Math.random() - 0.5) * 1.8;
+            const rz = -0.15 + (Math.random() - 0.5) * 0.85;
+            if (Math.hypot(rx, rz + 0.12) > 0.34) {
+                petal.position.set(rx, tableY + 0.006, rz);
+                tableGroup.add(petal);
+            }
+        }
+
+        // --- CONFETTI SYSTEM ---
+        const confettiGroup = new THREE.Group();
+        scene.add(confettiGroup);
+        const confettiPieces = [];
+        const confettiColors = [0xd4a5ff, 0x9b59b6, 0xf7dc6f, 0xf5b7b1, 0xffffff];
+
+        function spawnConfetti() {
+            const cGeo = new THREE.PlaneGeometry(0.018, 0.01);
+            for (let i = 0; i < 130; i++) {
+                const cMat = new THREE.MeshBasicMaterial({
+                    color: confettiColors[i % confettiColors.length],
+                    side: THREE.DoubleSide
+                });
+                const mesh = new THREE.Mesh(cGeo, cMat);
+                mesh.position.set(
+                    cakePos.x + (Math.random() - 0.5) * 0.2,
+                    cakePos.y + 0.25,
+                    cakePos.z + (Math.random() - 0.5) * 0.2
+                );
+                confettiGroup.add(mesh);
+                confettiPieces.push({
+                    mesh,
+                    vx: (Math.random() - 0.5) * 0.035,
+                    vy: 0.025 + Math.random() * 0.035,
+                    vz: (Math.random() - 0.5) * 0.035,
+                    rx: Math.random() * 0.15,
+                    ry: Math.random() * 0.15
+                });
+            }
+        }
+
+        // --- INTERACTIVE KNIFE DRAG & REALISTIC SLICING LOGIC ---
+        let step = 0;
+        let sliceTargetOffset = 0;
+        let sliceCurrentOffset = 0;
+        let windTilt = 0;
+        let analyser = null;
+        let micData = null;
+
+        let isDraggingKnife = false;
+        let dragStartY = 0;
+        let currentCutDepth = 0;
+        let lastHapticStep = 0;
+
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+
+        const actionBtn = document.getElementById('action-btn');
+        const hintText = document.getElementById('hint-text');
+        const wishCard = document.getElementById('wish-card');
+        const bgMusic = document.getElementById('bg-music');
+        const gyroBtn = document.getElementById('gyro-btn');
+
+        const cakeTopWorldY = tableY + 0.018 + cakeHeight;
+
+        function positionKnifeForCut(cutNumber) {
+            const angle = cutNumber === 1 ? -sliceAngle / 2 : sliceAngle / 2;
+            const midR = cakeRadius * 0.55;
+            const kx = cakePos.x + Math.sin(angle) * midR;
+            const kz = cakePos.z + Math.cos(angle) * midR + 0.08;
+
+            knifeWrapper.position.set(kx, cakeTopWorldY + 0.085, kz);
+            knifeWrapper.rotation.set(0.22, angle, 0);
+            knifeWrapper.visible = true;
+
+            cutGuideLine.position.set(
+                cakePos.x + Math.sin(angle) * (cakeRadius / 2),
+                cakeTopWorldY + 0.002,
+                cakePos.z + Math.cos(angle) * (cakeRadius / 2)
+            );
+            cutGuideLine.rotation.y = angle;
+            cutGuideLine.visible = true;
+            currentCutDepth = 0;
+            lastHapticStep = 0;
+        }
+
+        function updatePointerNDC(clientX, clientY) {
+            pointer.x = (clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+        }
+
+        function onPointerDown(e) {
+            if (step !== 1 && step !== 2) return;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            updatePointerNDC(clientX, clientY);
+
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects([knifeHitBox, mainCakeMesh, sliceMesh], true);
+            if (hits.length > 0) {
+                isDraggingKnife = true;
+                dragStartY = clientY;
+                orbitControls.enabled = false;
+                if (navigator.vibrate) navigator.vibrate(15);
+            }
+        }
+
+        function onPointerMove(e) {
+            if (!isDraggingKnife || (step !== 1 && step !== 2)) return;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const deltaY = clientY - dragStartY;
+
+            const progress = THREE.MathUtils.clamp(deltaY / 130, 0, 1);
+            if (progress > currentCutDepth) {
+                currentCutDepth = progress;
+
+                const angle = step === 1 ? -sliceAngle / 2 : sliceAngle / 2;
+                const midR = cakeRadius * 0.55;
+                const kx = cakePos.x + Math.sin(angle) * midR;
+                const kz = cakePos.z + Math.cos(angle) * midR + 0.08 - currentCutDepth * 0.04;
+
+                const startY = cakeTopWorldY + 0.085;
+                const endY = tableY + 0.032;
+                knifeWrapper.position.set(kx, THREE.MathUtils.lerp(startY, endY, currentCutDepth), kz);
+                knifeWrapper.rotation.x = 0.22 - currentCutDepth * 0.22;
+
+                // Subtle haptic vibration pulse as blade moves through cake
+                const hapticStep = Math.floor(currentCutDepth * 6);
+                if (hapticStep > lastHapticStep) {
+                    lastHapticStep = hapticStep;
+                    if (navigator.vibrate) navigator.vibrate(18);
+                }
+
+                if (currentCutDepth >= 0.96) {
+                    isDraggingKnife = false;
+                    orbitControls.enabled = true;
+                    if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+
+                    if (step === 1) {
+                        step = 2;
+                        hintText.textContent = 'First cut done! Now drag the knife down for the 2nd cut 🔪';
+                        setTimeout(() => positionKnifeForCut(2), 350);
+                    } else if (step === 2) {
+                        step = 3;
+                        knifeWrapper.visible = false;
+                        cutGuideLine.visible = false;
+                        sliceTargetOffset = 0.14;
+                        spawnConfetti();
+                        hintText.textContent = 'Happy Birthday Manika! 💜';
+                        setTimeout(() => {
+                            wishCard.classList.add('show');
+                        }, 950);
+                    }
+                }
+            }
+        }
+
+        function onPointerUp() {
+            if (isDraggingKnife) {
+                isDraggingKnife = false;
+                orbitControls.enabled = true;
+            }
+        }
+
+        renderer.domElement.addEventListener('pointerdown', onPointerDown);
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+
+        async function initMicBlowDetector() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioCtx.createMediaStreamSource(stream);
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 256;
+                source.connect(analyser);
+                micData = new Uint8Array(analyser.frequencyBinCount);
+            } catch (e) {
+                hintText.textContent = 'Tap below to make a wish & blow out the candles 🕯️';
+            }
+        }
+
+        async function enableGyroDefault() {
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                try {
+                    const perm = await DeviceOrientationEvent.requestPermission();
+                    if (perm !== 'granted') {
+                        useGyro = false;
+                        gyroBtn.textContent = '360°: OFF';
+                        gyroBtn.classList.remove('active');
+                        return;
+                    }
+                } catch (e) {
+                    useGyro = false;
+                    gyroBtn.textContent = '360°: OFF';
+                    gyroBtn.classList.remove('active');
+                    return;
+                }
+            }
+            if (!gyroControls) {
+                gyroControls = new SmoothGyroControls(camera);
+            }
+            useGyro = true;
+            gyroBtn.textContent = '360°: ON';
+            gyroBtn.classList.add('active');
+        }
+
+        gyroBtn.addEventListener('click', () => {
+            if (useGyro) {
+                useGyro = false;
+                gyroBtn.textContent = '360°: OFF';
+                gyroBtn.classList.remove('active');
+            } else {
+                enableGyroDefault();
+            }
+        });
+
+        function blowOutCandles() {
+            if (step !== 0) return;
+            step = 1;
+            for (let i = 0; i < 2; i++) {
+                if (flames[i]) {
+                    const smokeGeo = new THREE.SphereGeometry(0.012, 8, 8);
+                    const smokeMat = new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0.5 });
+                    const smoke = new THREE.Mesh(smokeGeo, smokeMat);
+                    smoke.position.copy(flames[i].mesh.position);
+                    scene.add(smoke);
+                    smokeParticles.push(smoke);
+
+                    flames[i].mesh.visible = false;
+                }
+            }
+            actionBtn.style.display = 'none';
+            hintText.textContent = 'Touch & drag the ribbon knife downward to slice the cake 🔪🍰';
+            positionKnifeForCut(1);
+        }
+
+        enterBtn.addEventListener('click', () => {
+            document.getElementById('intro-screen').classList.add('hidden');
+            document.getElementById('top-bar').classList.add('visible');
+            document.getElementById('bottom-ui').classList.add('visible');
+            bgMusic.volume = 0.7;
+            bgMusic.play().catch(() => {});
+            enableGyroDefault();
+            initMicBlowDetector();
+        });
+
+        actionBtn.addEventListener('click', () => {
+            if (step === 0) blowOutCandles();
+        });
+
+        document.getElementById('close-wish').addEventListener('click', () => {
+            wishCard.classList.remove('show');
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- ANIMATION LOOP ---
+        const clock = new THREE.Clock();
+
+        renderer.setAnimationLoop(() => {
+            const elapsed = clock.getElapsedTime();
+
+            if (step === 0 && analyser && micData) {
+                analyser.getByteFrequencyData(micData);
+                let lowSum = 0;
+                for (let i = 0; i < 15; i++) lowSum += micData[i];
+                const avgBlow = lowSum / 15;
+
+                if (avgBlow > 85) {
+                    windTilt = Math.min(windTilt + 0.08, 0.7);
+                    if (avgBlow > 135) {
+                        blowOutCandles();
+                    }
+                } else {
+                    windTilt *= 0.9;
+                }
+            } else {
+                windTilt *= 0.9;
+            }
+
+            if ((step === 1 || step === 2) && !isDraggingKnife && knifeWrapper.visible) {
+                knifeWrapper.position.y = cakeTopWorldY + 0.085 + Math.sin(elapsed * 4) * 0.008;
+                guideLineMat.opacity = 0.45 + Math.sin(elapsed * 5) * 0.3;
+            }
+
+            flames.forEach((f, idx) => {
+                if (!f.mesh.visible) return;
+                const flicker = 1 + Math.sin(elapsed * 14 + f.phase) * 0.08 + Math.cos(elapsed * 23 + f.phase) * 0.05;
+                f.mesh.scale.set(flicker, flicker * 1.06, flicker);
+                if (idx < 2) {
+                    f.mesh.rotation.x = -windTilt;
+                }
+            });
+
+            candleLights.forEach((cl) => {
+                cl.light.intensity = cl.baseIntensity + Math.sin(elapsed * 12 + cl.phase) * 0.14;
+            });
+
+            if (Math.abs(sliceTargetOffset - sliceCurrentOffset) > 0.0005) {
+                sliceCurrentOffset += (sliceTargetOffset - sliceCurrentOffset) * 0.06;
+                sliceGroup.position.z = sliceCurrentOffset;
+                sliceGroup.position.y = Math.sin((sliceCurrentOffset / 0.14) * Math.PI) * 0.015;
+            }
+
+            for (let i = smokeParticles.length - 1; i >= 0; i--) {
+                const s = smokeParticles[i];
+                s.position.y += 0.003;
+                s.position.x += Math.sin(elapsed * 5 + i) * 0.0008;
+                s.scale.multiplyScalar(1.02);
+                s.material.opacity -= 0.006;
+                if (s.material.opacity <= 0) {
+                    scene.remove(s);
+                    smokeParticles.splice(i, 1);
+                }
+            }
+
+            for (let i = confettiPieces.length - 1; i >= 0; i--) {
+                const c = confettiPieces[i];
+                c.vy -= 0.0009;
+                c.mesh.position.x += c.vx;
+                c.mesh.position.y += c.vy;
+                c.mesh.position.z += c.vz;
+                c.mesh.rotation.x += c.rx;
+                c.mesh.rotation.y += c.ry;
+                if (c.mesh.position.y < tableY + 0.01) {
+                    c.vy = 0; c.vx *= 0.85; c.vz *= 0.85;
+                }
+            }
+
+            if (useGyro && gyroControls && gyroControls.hasData) {
+                gyroControls.update();
+            } else {
+                orbitControls.update();
+            }
+
+            camera.position.x = THREE.MathUtils.clamp(camera.position.x, -3.4, 3.4);
+            camera.position.z = THREE.MathUtils.clamp(camera.position.z, -0.85, 4.8);
+            camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.95, 3.6);
+
+            renderer.render(scene, camera);
+        });
+    </script>
+</body>
+</html>
