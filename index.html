@@ -300,11 +300,9 @@
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
         renderer.setSize(window.innerWidth, window.innerHeight);
-        // Capped at 1.5 for crisp visuals + buttery 60FPS rotation on mobile
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        // Static shadows don't need to re-render 60 times a second -> huge FPS boost with zero visual loss!
         renderer.shadowMap.autoUpdate = false;
         renderer.shadowMap.needsUpdate = true;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -364,9 +362,9 @@
         const wallArm = loadTex('assets/textures/wall_arm.jpg', false, 3, 2);
         const wallBump = loadTex('assets/textures/wall_bump.png', false, 3, 2);
 
-        const tableDiff = loadTex('assets/textures/table_diff.jpg', true, 2, 2);
-        const tableArm = loadTex('assets/textures/table_arm.jpg', false, 2, 2);
-        const tableBump = loadTex('assets/textures/table_bump.png', false, 2, 2);
+        const tableDiff = loadTex('assets/textures/table_diff.jpg', true, 3, 3);
+        const tableArm = loadTex('assets/textures/table_arm.jpg', false, 3, 3);
+        const tableBump = loadTex('assets/textures/table_bump.png', false, 3, 3);
 
         const cakePattern = loadTex('assets/textures/cake_pattern.jpg', true, 1, 1);
         const ribbon1Tex = loadTex('assets/images/ribbon1.png', true);
@@ -733,7 +731,91 @@
             });
         });
 
-        // --- NATURAL DRAPED WHITE TABLE WITH SUBTLE TOP & SIDE WRINKLES (NO BORDERS) ---
+        // --- RIGHT WALL: CENTERED 5-PANEL SPLIT CANVAS WALL ART FRAME (assets/images/wall_frame.jpg) ---
+        texLoader.load('assets/images/wall_frame.jpg', (splitTex) => {
+            splitTex.colorSpace = THREE.SRGBColorSpace;
+            const splitGroup = new THREE.Group();
+            // Centered nicely along the middle of the Right Wall (z = 2.45)
+            splitGroup.position.set(5.16, 2.08, 2.45);
+            splitGroup.rotation.y = -Math.PI / 2;
+
+            const panels = [
+                { hFrac: 0.62, yOff: -0.02 },
+                { hFrac: 0.80, yOff:  0.00 },
+                { hFrac: 1.00, yOff:  0.02 },
+                { hFrac: 0.80, yOff:  0.00 },
+                { hFrac: 0.62, yOff: -0.02 }
+            ];
+
+            const totalSpanW = 2.55;
+            const gap = 0.038;
+            const panelW = (totalSpanW - gap * 4) / 5;
+            const maxH = 1.58;
+            const frameDepth = 0.028;
+
+            const canvasEdgeMat = new THREE.MeshStandardMaterial({ color: 0x1c1424, roughness: 0.7 });
+
+            panels.forEach((p, idx) => {
+                const pH = maxH * p.hFrac;
+                const xCenter = -totalSpanW / 2 + panelW / 2 + idx * (panelW + gap);
+
+                const u0 = (idx * (panelW + gap)) / totalSpanW;
+                const u1 = u0 + panelW / totalSpanW;
+                const v0 = 0.5 - p.hFrac / 2;
+                const v1 = 0.5 + p.hFrac / 2;
+
+                const frontGeo = new THREE.PlaneGeometry(panelW, pH);
+                const uv = frontGeo.attributes.uv;
+                uv.setXY(0, u0, v1);
+                uv.setXY(1, u1, v1);
+                uv.setXY(2, u0, v0);
+                uv.setXY(3, u1, v0);
+                uv.needsUpdate = true;
+
+                const frontMat = new THREE.MeshStandardMaterial({
+                    map: splitTex,
+                    roughness: 0.42,
+                    metalness: 0.05
+                });
+
+                const pGroup = new THREE.Group();
+
+                const backingMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(panelW, pH, frameDepth),
+                    canvasEdgeMat
+                );
+                backingMesh.castShadow = true;
+                backingMesh.receiveShadow = true;
+                pGroup.add(backingMesh);
+
+                const frontMesh = new THREE.Mesh(frontGeo, frontMat);
+                frontMesh.position.z = frameDepth / 2 + 0.001;
+                pGroup.add(frontMesh);
+
+                pGroup.position.set(xCenter, p.yOff, 0);
+                splitGroup.add(pGroup);
+            });
+
+            roomGroup.add(splitGroup);
+            renderer.shadowMap.needsUpdate = true;
+        });
+
+        // --- NATURAL SCATTERED CANDLE POSITIONS ON TABLE ---
+        const tableCandles = [
+            { x: -0.78, z: -0.05, color: 0xf3e9d2, h: 0.25, light: true },
+            { x: -0.46, z: -0.48, color: 0x7d3c98, h: 0.19, light: false },
+            { x:  0.42, z:  0.22, color: 0x884ea0, h: 0.24, light: true },
+            { x:  0.54, z: -0.44, color: 0x9b59b6, h: 0.18, light: false }
+        ];
+
+        const votives = [
+            { x: -0.56, z:  0.24 },
+            { x: -0.22, z: -0.52 },
+            { x:  0.34, z: -0.18 },
+            { x:  0.88, z:  0.18 }
+        ];
+
+        // --- SINGLE CONTINUOUS SMOOTH DRAPED TABLECLOTH ---
         const tableY = 0.78;
         const tableGroup = new THREE.Group();
         scene.add(tableGroup);
@@ -743,7 +825,7 @@
             roughnessMap: tableArm,
             aoMap: tableArm,
             bumpMap: tableBump,
-            bumpScale: 0.016,
+            bumpScale: 0.014,
             roughness: 0.86,
             color: 0xfaf7f2,
             side: THREE.DoubleSide
@@ -752,86 +834,81 @@
         const tableW = 2.6;
         const tableD = 1.35;
         const tableCenterZ = -0.25;
+        const halfW = tableW / 2;
+        const halfD = tableD / 2;
 
-        // 1. Table Top Surface with Soft Organic Cloth Wrinkles (Flat under cake, candles & vase!)
-        const topClothGeo = new THREE.PlaneGeometry(tableW, tableD, 72, 40);
-        const topPos = topClothGeo.attributes.position;
-        for (let i = 0; i < topPos.count; i++) {
-            const x = topPos.getX(i);
-            const localY = topPos.getY(i);
-            const worldZ = tableCenterZ - localY;
+        const clothSpanX = tableW + tableY * 2;
+        const clothSpanZ = tableD + tableY * 2;
+        const clothGeo = new THREE.PlaneGeometry(clothSpanX, clothSpanZ, 120, 90);
+        const cPos = clothGeo.attributes.position;
+        const bevelR = 0.045;
 
-            // Keep cake placemat, candle holders & vase spots flat so nothing floats
-            const distCake = Math.hypot(x, worldZ + 0.12);
-            const distVase = Math.hypot(x - 0.76, worldZ + 0.12);
-            const distC1   = Math.hypot(x + 0.58, worldZ + 0.35);
-            const distC2   = Math.hypot(x + 0.44, worldZ - 0.14);
-            const distC3   = Math.hypot(x - 0.46, worldZ - 0.12);
-            const distC4   = Math.hypot(x - 0.64, worldZ + 0.32);
+        for (let i = 0; i < cPos.count; i++) {
+            const u = cPos.getX(i);
+            const v = cPos.getY(i);
 
-            const minClearance = Math.min(distCake - 0.34, distVase - 0.14, distC1 - 0.06, distC2 - 0.06, distC3 - 0.06, distC4 - 0.06);
-            const mask = THREE.MathUtils.smoothstep(minClearance, 0.0, 0.16);
+            const absU = Math.abs(u);
+            const absV = Math.abs(v);
+            const overX = Math.max(0, absU - halfW);
+            const overZ = Math.max(0, absV - halfD);
+            const cornerOver = Math.hypot(overX, overZ);
 
-            // Subtle diagonal fabric creases & gentle waves on the tabletop
-            const crease1 = Math.sin(x * 9.5 + localY * 7.2) * 0.0032;
-            const crease2 = Math.cos(x * 16.0 - localY * 11.5) * 0.0018;
-            const edgeDrape = -Math.pow(Math.max(0, Math.abs(x) / (tableW / 2) - 0.94) / 0.06, 2) * 0.008;
+            let worldX, worldY, worldZ;
 
-            topPos.setZ(i, (crease1 + crease2) * mask + edgeDrape);
-        }
-        topClothGeo.computeVertexNormals();
-        const topClothMesh = new THREE.Mesh(topClothGeo, clothMat);
-        topClothMesh.rotation.x = -Math.PI / 2;
-        topClothMesh.position.set(0, tableY, tableCenterZ);
-        topClothMesh.receiveShadow = true;
-        tableGroup.add(topClothMesh);
+            if (cornerOver === 0) {
+                worldX = u;
+                worldZ = tableCenterZ - v;
 
-        // 2. Draped Front Skirt with Vertical Pleats & Folds
-        const frontSkirtGeo = new THREE.PlaneGeometry(tableW, tableY, 80, 16);
-        const fPos = frontSkirtGeo.attributes.position;
-        for (let i = 0; i < fPos.count; i++) {
-            const x = fPos.getX(i);
-            const y = fPos.getY(i); // +tableY/2 at top, -tableY/2 at bottom
-            const dropFactor = (tableY / 2 - y) / tableY; // 0 at top edge, 1 at floor
-            const fold = Math.sin(x * 11.5) * 0.016 + Math.sin(x * 23.0 + 1.1) * 0.007;
-            // Corner gathering folds
-            const cornerFactor = Math.pow(Math.abs(x) / (tableW / 2), 3) * 0.025 * Math.cos(x * 18);
-            fPos.setZ(i, (fold + cornerFactor) * (0.25 + dropFactor * 0.85));
-        }
-        frontSkirtGeo.computeVertexNormals();
-        const frontSkirt = new THREE.Mesh(frontSkirtGeo, clothMat);
-        frontSkirt.position.set(0, tableY / 2, tableCenterZ + tableD / 2);
-        frontSkirt.receiveShadow = true;
-        frontSkirt.castShadow = true;
-        tableGroup.add(frontSkirt);
+                // Keep cake placemat, vase, and all scattered candles completely flat underneath
+                let minClear = Math.min(
+                    Math.hypot(worldX, worldZ + 0.12) - 0.34,
+                    Math.hypot(worldX - 0.76, worldZ + 0.12) - 0.14
+                );
+                for (let k = 0; k < tableCandles.length; k++) {
+                    minClear = Math.min(minClear, Math.hypot(worldX - tableCandles[k].x, worldZ - tableCandles[k].z) - 0.06);
+                }
+                for (let k = 0; k < votives.length; k++) {
+                    minClear = Math.min(minClear, Math.hypot(worldX - votives[k].x, worldZ - votives[k].z) - 0.05);
+                }
 
-        // 3. Draped Left & Right Side Skirts with Natural Folds
-        function createSideSkirt(sideSign) {
-            const sideGeo = new THREE.PlaneGeometry(tableD, tableY, 44, 16);
-            const sPos = sideGeo.attributes.position;
-            for (let i = 0; i < sPos.count; i++) {
-                const u = sPos.getX(i);
-                const y = sPos.getY(i);
-                const dropFactor = (tableY / 2 - y) / tableY;
-                const fold = Math.sin(u * 12.0) * 0.015 + Math.cos(u * 21.0) * 0.006;
-                sPos.setZ(i, fold * (0.25 + dropFactor * 0.85));
+                const mask = THREE.MathUtils.smoothstep(minClear, 0.0, 0.16);
+
+                const crease1 = Math.sin(worldX * 9.0 + v * 7.5) * 0.0028;
+                const crease2 = Math.cos(worldX * 15.0 - v * 11.0) * 0.0016;
+                worldY = tableY + (crease1 + crease2) * mask;
+            } else {
+                const arcLen = (Math.PI / 2) * bevelR;
+                let outDist, dropDist;
+
+                if (cornerOver < arcLen) {
+                    const theta = cornerOver / bevelR;
+                    outDist = Math.sin(theta) * bevelR;
+                    dropDist = (1 - Math.cos(theta)) * bevelR;
+                } else {
+                    outDist = bevelR;
+                    dropDist = bevelR + (cornerOver - arcLen);
+                }
+
+                const dirX = overX > 0 ? (Math.sign(u) * (overX / cornerOver)) : 0;
+                const dirZ = overZ > 0 ? (Math.sign(v) * (overZ / cornerOver)) : 0;
+
+                const dropFactor = Math.min(dropDist / tableY, 1.0);
+                const perimeterPos = u * 10.5 + v * 10.5;
+                const skirtFold = (Math.sin(perimeterPos) * 0.013 + Math.sin(perimeterPos * 2.1 + 0.8) * 0.005) * dropFactor;
+
+                worldX = THREE.MathUtils.clamp(u, -halfW, halfW) + dirX * (outDist + skirtFold);
+                worldZ = tableCenterZ - (THREE.MathUtils.clamp(v, -halfD, halfD) + dirZ * (outDist + skirtFold));
+                worldY = Math.max(0.002, tableY - dropDist);
             }
-            sideGeo.computeVertexNormals();
-            const sideMesh = new THREE.Mesh(sideGeo, clothMat);
-            sideMesh.rotation.y = sideSign * (Math.PI / 2);
-            sideMesh.position.set(sideSign * (tableW / 2), tableY / 2, tableCenterZ);
-            sideMesh.receiveShadow = true;
-            sideMesh.castShadow = true;
-            tableGroup.add(sideMesh);
-        }
-        createSideSkirt(-1);
-        createSideSkirt(1);
 
-        // Back cover panel
-        const backSkirt = new THREE.Mesh(new THREE.PlaneGeometry(tableW, tableY), clothMat);
-        backSkirt.rotation.y = Math.PI;
-        backSkirt.position.set(0, tableY / 2, tableCenterZ - tableD / 2);
-        tableGroup.add(backSkirt);
+            cPos.setXYZ(i, worldX, worldY, worldZ);
+        }
+
+        clothGeo.computeVertexNormals();
+        const unifiedClothMesh = new THREE.Mesh(clothGeo, clothMat);
+        unifiedClothMesh.receiveShadow = true;
+        unifiedClothMesh.castShadow = true;
+        tableGroup.add(unifiedClothMesh);
 
         // --- WOVEN PLACEMAT & CAKE BOARD ---
         const cakePos = new THREE.Vector3(0, tableY, -0.12);
@@ -860,7 +937,7 @@
         cakeBoard.castShadow = true;
         tableGroup.add(cakeBoard);
 
-        // --- FLORAL CAKE ---
+        // --- FLORAL CAKE WITH UNIFORM SEAMLESS PATTERN ON BOTH MAIN CAKE & SLICE ---
         function createCakeInsideTexture() {
             const c = document.createElement('canvas');
             c.width = 512; c.height = 512;
@@ -888,6 +965,24 @@
             const tex = new THREE.CanvasTexture(c);
             tex.colorSpace = THREE.SRGBColorSpace;
             return tex;
+        }
+
+        function fixCylinderSideUVs(cylinderGeo, thetaStart, thetaLength) {
+            const sideGroupInfo = cylinderGeo.groups[0];
+            if (!sideGroupInfo) return;
+            const uvAttr = cylinderGeo.attributes.uv;
+            const indexAttr = cylinderGeo.index;
+            const visited = new Set();
+
+            for (let i = sideGroupInfo.start; i < sideGroupInfo.start + sideGroupInfo.count; i++) {
+                const vIdx = indexAttr.getX(i);
+                if (visited.has(vIdx)) continue;
+                visited.add(vIdx);
+                const u = uvAttr.getX(vIdx);
+                const trueU = (thetaStart + u * thetaLength) / (Math.PI * 2);
+                uvAttr.setX(vIdx, trueU);
+            }
+            uvAttr.needsUpdate = true;
         }
 
         const cakeGroup = new THREE.Group();
@@ -920,6 +1015,8 @@
         const mainCakeGeo = new THREE.CylinderGeometry(
             cakeRadius, cakeRadius, cakeHeight, 48, 1, false, mainThetaStart, mainThetaLength
         );
+        fixCylinderSideUVs(mainCakeGeo, mainThetaStart, mainThetaLength);
+
         const mainCakeMesh = new THREE.Mesh(mainCakeGeo, [cakeOuterMat, cakeTopMat, cakeTopMat]);
         mainCakeMesh.position.y = cakeHeight / 2;
         mainCakeMesh.castShadow = true;
@@ -950,6 +1047,8 @@
         const sliceGeo = new THREE.CylinderGeometry(
             cakeRadius, cakeRadius, cakeHeight, 16, 1, false, -sliceAngle / 2, sliceAngle
         );
+        fixCylinderSideUVs(sliceGeo, -sliceAngle / 2, sliceAngle);
+
         const sliceMesh = new THREE.Mesh(sliceGeo, [cakeOuterMat, cakeTopMat, cakeTopMat]);
         sliceMesh.position.y = cakeHeight / 2;
         sliceMesh.castShadow = true;
@@ -1031,7 +1130,7 @@
         knifeWrapper.visible = false;
         scene.add(knifeWrapper);
 
-        // --- REALISTIC GLASS HOLDERS & CANDLES WITH REAL SATIN RIBBON BOWS ---
+        // --- REALISTIC GLASS HOLDERS & SCATTERED CANDLES ---
         const flames = [];
         const candleLights = [];
         const smokeParticles = [];
@@ -1141,14 +1240,7 @@
             createFlame(cakePos.x + pos.x, worldY + cHeight / 2, cakePos.z + pos.z, 0.85, idx === 0);
         });
 
-        // Tall Taper Candles with Real Satin Ribbon Bow
-        const tableCandles = [
-            { x: -0.58, z: -0.35, color: 0xf3e9d2, h: 0.22, light: true },
-            { x: -0.44, z:  0.14, color: 0x7d3c98, h: 0.24, light: false },
-            { x:  0.46, z:  0.12, color: 0x884ea0, h: 0.23, light: true },
-            { x:  0.64, z: -0.32, color: 0x9b59b6, h: 0.21, light: false }
-        ];
-
+        // Tall Taper Candles with Real Satin Ribbon Bow (Natural scattered placement)
         tableCandles.forEach(tc => {
             const glassH = 0.11;
             createRealisticGlassHolder(tc.x, tableY, tc.z, 0.042, 0.046, glassH);
@@ -1172,17 +1264,13 @@
 
             const candleBow = createRealSatinBowMesh(0.095, 0.085);
             candleBow.position.set(tc.x, tieY - 0.022, tc.z + 0.012);
+            candleBow.rotation.y = (Math.random() - 0.5) * 0.35;
             scene.add(candleBow);
 
             createFlame(tc.x, candleBaseY + tc.h, tc.z, 1.15, tc.light);
         });
 
-        // Votive Glass Cups
-        const votives = [
-            { x: -0.26, z: -0.42 },
-            { x:  0.24, z: -0.38 },
-            { x:  0.02, z:  0.26 }
-        ];
+        // Votive Glass Cups (Organic scattered placement)
         votives.forEach(v => {
             createRealisticGlassHolder(v.x, tableY, v.z, 0.032, 0.028, 0.055);
             const wax = new THREE.Mesh(
@@ -1275,7 +1363,7 @@
         }
 
         // --- INTERACTIVE KNIFE DRAG & BLOW BUTTON LOGIC ---
-        let step = 0; // 0: lit, 1: cut 1, 2: cut 2, 3: done
+        let step = 0;
         let isBlowingOut = false;
         let blowProgress = 0;
         let sliceTargetOffset = 0;
@@ -1487,7 +1575,6 @@
         renderer.setAnimationLoop(() => {
             const elapsed = clock.getElapsedTime();
 
-            // Smooth wind tilt animation when Blow Candles button is tapped
             if (isBlowingOut && step === 0) {
                 blowProgress += 0.045;
                 windTilt = Math.min(blowProgress * 0.9, 0.85);
