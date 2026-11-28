@@ -306,7 +306,7 @@
         renderer.shadowMap.autoUpdate = false;
         renderer.shadowMap.needsUpdate = true;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.05; // Slightly softer exposure so cake never blows out!
+        renderer.toneMappingExposure = 1.05;
         container.appendChild(renderer.domElement);
 
         // --- ORBIT CONTROLS ---
@@ -809,11 +809,8 @@
         const matBoardMat = new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.78 });
 
         const leftFrameConfigs = [
-            // Left smaller horizontal frame (slightly higher)
             { file: 'left_frame1.jpg', x: -1.12, y:  0.14, outerW: 0.86, outerH: 0.64, matPad: 0.075 },
-            // Center large vertical portrait frame with wide gallery matboard
             { file: 'left_frame2.jpg', x:  0.00, y:  0.02, outerW: 1.06, outerH: 1.44, matPad: 0.145 },
-            // Right smaller horizontal frame (slightly lower)
             { file: 'left_frame3.jpg', x:  1.12, y: -0.10, outerW: 0.86, outerH: 0.64, matPad: 0.075 }
         ];
 
@@ -823,7 +820,6 @@
                 const fGroup = new THREE.Group();
                 const depth = 0.026;
 
-                // Sleek Black Outer Frame
                 const outerBox = new THREE.Mesh(
                     new THREE.BoxGeometry(cfg.outerW, cfg.outerH, depth),
                     blackFrameMat
@@ -832,7 +828,6 @@
                 outerBox.receiveShadow = true;
                 fGroup.add(outerBox);
 
-                // Off-White Gallery Matboard
                 const borderThick = 0.022;
                 const matW = cfg.outerW - borderThick * 2;
                 const matH = cfg.outerH - borderThick * 2;
@@ -843,7 +838,6 @@
                 matMesh.position.z = depth / 2 + 0.001;
                 fGroup.add(matMesh);
 
-                // Inner Photo Artwork
                 const photoW = matW - cfg.matPad * 2;
                 const photoH = matH - cfg.matPad * 2;
                 const photoMat = new THREE.MeshStandardMaterial({
@@ -999,7 +993,7 @@
         cakeBoard.castShadow = true;
         tableGroup.add(cakeBoard);
 
-        // --- FLORAL CAKE (Balanced Matte Icing so it NEVER Over-Exposes!) ---
+        // --- FLORAL CAKE ---
         function createCakeInsideTexture() {
             const c = document.createElement('canvas');
             c.width = 512; c.height = 512;
@@ -1064,7 +1058,6 @@
         topTex.wrapS = topTex.wrapT = THREE.ClampToEdgeWrapping;
         topTex.needsUpdate = true;
 
-        // Higher roughness + slight warm cream tint prevents glare/over-exposure under candle light
         const cakeOuterMat = new THREE.MeshStandardMaterial({
             map: sideTex,
             color: 0xf4eee6,
@@ -1148,13 +1141,16 @@
 
         cakeGroup.add(sliceGroup);
 
-        // --- INTERACTIVE 3D BUTTER KNIFE (butter_knife.glb) WITH REAL SATIN RIBBON BOW ---
+        // --- INTERACTIVE 3D BUTTER KNIFE (butter_knife.glb) WITH BLADE POINTING DOWNWARD ---
         const knifeWrapper = new THREE.Group();
         const knifeHitBox = new THREE.Mesh(
             new THREE.BoxGeometry(0.18, 0.16, 0.36),
             new THREE.MeshBasicMaterial({ visible: false })
         );
         knifeWrapper.add(knifeHitBox);
+
+        const knifeBladePivot = new THREE.Group();
+        knifeWrapper.add(knifeBladePivot);
 
         gltfLoader.load('assets/models/butter_knife.glb', (gltf) => {
             const rawKnife = gltf.scene;
@@ -1166,10 +1162,11 @@
             const scale = 0.26 / maxDim;
             rawKnife.scale.setScalar(scale);
 
+            // Align length along Z, then roll 90 deg so the sharp blade edge faces straight DOWN (-Y)
             if (size.x > size.z) {
                 rawKnife.rotation.y = Math.PI / 2;
             }
-            rawKnife.rotation.z = Math.PI;
+            rawKnife.rotation.z = Math.PI / 2;
 
             const newBox = new THREE.Box3().setFromObject(rawKnife);
             const center = new THREE.Vector3();
@@ -1183,12 +1180,12 @@
                 }
             });
 
-            knifeWrapper.add(rawKnife);
+            knifeBladePivot.add(rawKnife);
 
             const knifeBow = createRealSatinBowMesh(0.085, 0.075);
-            knifeBow.position.set(0, 0.008, 0.06);
+            knifeBow.position.set(0, 0.012, 0.06);
             knifeBow.rotation.x = -0.35;
-            knifeWrapper.add(knifeBow);
+            knifeBladePivot.add(knifeBow);
         });
 
         const guideLineMat = new THREE.MeshBasicMaterial({
@@ -1300,7 +1297,7 @@
             }
         }
 
-        // Cake Candles (Softer lightIntensity 0.65 so cake top stays rich & detailed)
+        // Cake Candles
         const cakeCandlePositions = [
             { x: -0.022, z: -0.025 },
             { x:  0.022, z: -0.025 }
@@ -1314,7 +1311,6 @@
             cMesh.position.set(cakePos.x + pos.x, worldY, cakePos.z + pos.z);
             scene.add(cMesh);
 
-            // Dark Wick + Glowing Ember Tip for realistic blow-out animation
             const wickY = worldY + cHeight / 2;
             const wick = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.001, 0.0012, 0.008, 6),
@@ -1423,33 +1419,58 @@
             }
         }
 
-        // --- CONFETTI SYSTEM ---
+        // --- DUAL-SIDE PARTY POPPER CONFETTI SYSTEM ---
         const confettiGroup = new THREE.Group();
         scene.add(confettiGroup);
         const confettiPieces = [];
         const confettiColors = [0xd4a5ff, 0x9b59b6, 0xf7dc6f, 0xf5b7b1, 0xffffff];
+        const shortConfettiGeo = new THREE.PlaneGeometry(0.016, 0.009);
+        const stripConfettiGeo = new THREE.PlaneGeometry(0.028, 0.006);
 
         function spawnConfetti() {
-            const cGeo = new THREE.PlaneGeometry(0.018, 0.01);
-            for (let i = 0; i < 120; i++) {
-                const cMat = new THREE.MeshBasicMaterial({
+            // Burst from both Left (-X) and Right (+X) sides across the table
+            for (let i = 0; i < 150; i++) {
+                const fromLeft = i % 2 === 0;
+                const sideSign = fromLeft ? 1 : -1;
+                const originX = fromLeft
+                    ? (-1.18 + (Math.random() - 0.5) * 0.14)
+                    : ( 1.18 + (Math.random() - 0.5) * 0.14);
+                const originY = tableY + 0.08 + Math.random() * 0.18;
+                const originZ = -0.45 + Math.random() * 0.65;
+
+                const geo = i % 4 === 0 ? stripConfettiGeo : shortConfettiGeo;
+                const cMat = new THREE.MeshStandardMaterial({
                     color: confettiColors[i % confettiColors.length],
+                    roughness: 0.3,
+                    metalness: 0.45,
                     side: THREE.DoubleSide
                 });
-                const mesh = new THREE.Mesh(cGeo, cMat);
-                mesh.position.set(
-                    cakePos.x + (Math.random() - 0.5) * 0.2,
-                    cakePos.y + 0.25,
-                    cakePos.z + (Math.random() - 0.5) * 0.2
+
+                const mesh = new THREE.Mesh(geo, cMat);
+                mesh.position.set(originX, originY, originZ);
+                mesh.rotation.set(
+                    Math.random() * Math.PI,
+                    Math.random() * Math.PI,
+                    Math.random() * Math.PI
                 );
                 confettiGroup.add(mesh);
+
+                // Angled upward & inward arc toward the center/overhead so pieces spread across the whole table
+                const speed = 0.022 + Math.random() * 0.024;
+                const angleSpread = (Math.random() - 0.5) * 0.55;
+                const launchAngle = (fromLeft ? 0.85 : Math.PI - 0.85) + angleSpread;
+
                 confettiPieces.push({
                     mesh,
-                    vx: (Math.random() - 0.5) * 0.035,
-                    vy: 0.025 + Math.random() * 0.035,
-                    vz: (Math.random() - 0.5) * 0.035,
-                    rx: Math.random() * 0.15,
-                    ry: Math.random() * 0.15
+                    vx: Math.cos(launchAngle) * speed,
+                    vy: Math.abs(Math.sin(launchAngle)) * speed + 0.012 + Math.random() * 0.014,
+                    vz: (Math.random() - 0.5) * 0.024,
+                    rx: (Math.random() - 0.5) * 0.16,
+                    ry: (Math.random() - 0.5) * 0.16,
+                    rz: (Math.random() - 0.5) * 0.14,
+                    flutterPhase: Math.random() * Math.PI * 2,
+                    flutterSpeed: 4.0 + Math.random() * 4.0,
+                    settled: false
                 });
             }
         }
@@ -1641,7 +1662,6 @@
             for (let i = 0; i < 2; i++) {
                 if (flames[i]) {
                     flames[i].mesh.visible = false;
-                    // Queue a continuous wispy trail of 16 smoke puffs per wick
                     for (let p = 0; p < 16; p++) {
                         smokeSpawnQueue.push({
                             delay: p * 3,
@@ -1655,7 +1675,6 @@
                 }
             }
 
-            // Dim the cake candle point light smoothly
             if (cakeCandleLight) {
                 cakeCandleLight.baseIntensity = 0.05;
             }
@@ -1700,10 +1719,8 @@
         renderer.setAnimationLoop(() => {
             const elapsed = clock.getElapsedTime();
 
-            // Cinematic 3-stage candle blow-out sequence
             if (isBlowingOut && step === 0) {
-                blowProgress += 0.028; // Smooth ~0.6s wind gust before extinguishing
-                // Gust flutters and bends flames strongly backward
+                blowProgress += 0.028;
                 const flutter = Math.sin(blowProgress * 38) * 0.14;
                 windTilt = Math.min(blowProgress * 1.15 + flutter, 1.05);
 
@@ -1726,7 +1743,6 @@
                 windTilt *= 0.9;
             }
 
-            // Cooling orange-red wick ember glow after blow-out
             if (emberGlowTimer > 0) {
                 emberGlowTimer = Math.max(0, emberGlowTimer - 0.012);
                 wickEmbers.forEach((em, idx) => {
@@ -1735,7 +1751,6 @@
                 });
             }
 
-            // Spawn queued wispy smoke trail puffs
             for (let i = smokeSpawnQueue.length - 1; i >= 0; i--) {
                 smokeSpawnQueue[i].delay--;
                 if (smokeSpawnQueue[i].delay <= 0) {
@@ -1744,7 +1759,6 @@
                 }
             }
 
-            // Gentle Drift for Floating Golden Dust
             const dPos = dustGeo.attributes.position.array;
             for (let i = 0; i < dustCount; i++) {
                 dPos[i * 3 + 1] += Math.sin(elapsed * 0.8 + dustPhases[i]) * 0.00045;
@@ -1780,7 +1794,6 @@
                 sliceGroup.position.y = Math.sin((sliceCurrentOffset / 0.14) * Math.PI) * 0.015;
             }
 
-            // S-curling wispy smoke trail animation
             for (let i = smokeParticles.length - 1; i >= 0; i--) {
                 const s = smokeParticles[i];
                 s.age += 0.016;
@@ -1795,16 +1808,35 @@
                 }
             }
 
-            for (let i = confettiPieces.length - 1; i >= 0; i--) {
+            // Air-dragged, fluttering dual-side party popper confetti
+            for (let i = 0; i < confettiPieces.length; i++) {
                 const c = confettiPieces[i];
-                c.vy -= 0.0009;
-                c.mesh.position.x += c.vx;
+                if (c.settled) continue;
+
+                c.vx *= 0.975;
+                c.vz *= 0.975;
+                c.vy -= 0.00055;
+                // Cap downward fall speed so light foil pieces drift gracefully
+                if (c.vy < -0.011) c.vy = -0.011;
+
+                const swayX = Math.sin(elapsed * c.flutterSpeed + c.flutterPhase) * 0.0014;
+                c.mesh.position.x += c.vx + swayX;
                 c.mesh.position.y += c.vy;
                 c.mesh.position.z += c.vz;
+
                 c.mesh.rotation.x += c.rx;
                 c.mesh.rotation.y += c.ry;
-                if (c.mesh.position.y < tableY + 0.01) {
-                    c.vy = 0; c.vx *= 0.85; c.vz *= 0.85;
+                c.mesh.rotation.z += c.rz + Math.cos(elapsed * c.flutterSpeed + c.flutterPhase) * 0.03;
+
+                if (c.mesh.position.y <= tableY + 0.006 && Math.abs(c.mesh.position.x) <= 1.25) {
+                    c.mesh.position.y = tableY + 0.006;
+                    c.mesh.rotation.x = -Math.PI / 2;
+                    c.mesh.rotation.y = 0;
+                    c.settled = true;
+                } else if (c.mesh.position.y <= 0.006) {
+                    c.mesh.position.y = 0.006;
+                    c.mesh.rotation.x = -Math.PI / 2;
+                    c.settled = true;
                 }
             }
 
@@ -1814,7 +1846,6 @@
                 orbitControls.update();
             }
 
-            // Keep camera strictly inside room walls so it NEVER clips outside or shows backfaces!
             camera.position.x = THREE.MathUtils.clamp(camera.position.x, -4.4, 4.4);
             camera.position.z = THREE.MathUtils.clamp(camera.position.z, -0.88, 6.6);
             camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.95, 3.8);
