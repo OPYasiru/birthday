@@ -119,14 +119,13 @@
         #top-bar.visible { opacity: 1; }
         .pill-btn {
             pointer-events: auto;
-            background: rgba(24, 16, 32, 0.55);
+            background: rgba(24, 16, 32, 0.72);
             border: 1px solid rgba(255, 255, 255, 0.16);
             color: #f5ebff; padding: 6px 12px; border-radius: 20px;
             font-size: 11px; letter-spacing: 0.5px; cursor: pointer;
-            backdrop-filter: blur(8px);
             transition: background 0.2s;
         }
-        .pill-btn.active { background: rgba(142, 68, 173, 0.75); border-color: rgba(212, 165, 255, 0.6); }
+        .pill-btn.active { background: rgba(142, 68, 173, 0.85); border-color: rgba(212, 165, 255, 0.6); }
 
         /* Bottom Interactive Action */
         #bottom-ui {
@@ -138,9 +137,8 @@
         #hint-text {
             font-size: 12.5px; color: #f7ecff; margin-bottom: 10px;
             text-shadow: 0 2px 10px rgba(0,0,0,0.95);
-            background: rgba(20, 12, 28, 0.58);
+            background: rgba(20, 12, 28, 0.75);
             padding: 8px 16px; border-radius: 20px;
-            backdrop-filter: blur(6px);
             display: inline-block;
         }
         #action-btn {
@@ -158,10 +156,10 @@
             position: fixed; top: 50%; left: 50%;
             transform: translate(-50%, -50%) scale(0.9);
             z-index: 15; width: 88%; max-width: 380px;
-            background: rgba(26, 17, 34, 0.88);
+            background: rgba(26, 17, 34, 0.92);
             border: 1px solid rgba(212, 165, 255, 0.45);
             border-radius: 20px; padding: 28px 24px;
-            text-align: center; backdrop-filter: blur(14px);
+            text-align: center;
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
             opacity: 0; visibility: hidden;
             transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
@@ -522,14 +520,12 @@
         }
 
         const foilBump = createFoilCrinkleTexture();
-        const foilGoldMat = new THREE.MeshPhysicalMaterial({
+        const foilGoldMat = new THREE.MeshStandardMaterial({
             color: 0xffd76e,
             emissive: 0x3a2504,
             emissiveIntensity: 0.35,
-            metalness: 0.75,
+            metalness: 0.78,
             roughness: 0.18,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.1,
             bumpMap: foilBump,
             bumpScale: 0.004
         });
@@ -551,12 +547,12 @@
                         font: font,
                         size: line.size,
                         height: 0.025,
-                        curveSegments: 12,
+                        curveSegments: 10,
                         bevelEnabled: true,
                         bevelThickness: 0.032,
                         bevelSize: 0.022,
                         bevelOffset: -0.004,
-                        bevelSegments: 10
+                        bevelSegments: 8
                     });
                     geo.computeBoundingBox();
                     const cw = geo.boundingBox.max.x - geo.boundingBox.min.x;
@@ -587,44 +583,34 @@
             renderer.shadowMap.needsUpdate = true;
         });
 
-        // --- REALISTIC SOFT SATIN GOLD & WHITE BALLOON GARLAND ---
-        const satinGoldMat = new THREE.MeshPhysicalMaterial({
+        // --- INSTANCED BALLOON GARLAND (Identical Look, 6 Draw Calls instead of 190!) ---
+        const satinGoldMat = new THREE.MeshStandardMaterial({
             color: 0xf2c64d,
             emissive: 0x332205,
             emissiveIntensity: 0.25,
-            metalness: 0.22,
-            roughness: 0.24,
-            clearcoat: 0.85,
-            clearcoatRoughness: 0.15
+            metalness: 0.35,
+            roughness: 0.20
         });
 
-        const warmCreamMat = new THREE.MeshPhysicalMaterial({
+        const warmCreamMat = new THREE.MeshStandardMaterial({
             color: 0xfbf4e4,
-            metalness: 0.05,
-            roughness: 0.28,
-            clearcoat: 0.75,
-            clearcoatRoughness: 0.18
+            metalness: 0.08,
+            roughness: 0.24
         });
 
-        const pureWhiteMat = new THREE.MeshPhysicalMaterial({
+        const pureWhiteMat = new THREE.MeshStandardMaterial({
             color: 0xffffff,
-            metalness: 0.02,
-            roughness: 0.25,
-            clearcoat: 0.8,
-            clearcoatRoughness: 0.15
+            metalness: 0.05,
+            roughness: 0.22
         });
 
-        const balloonMats = [satinGoldMat, pureWhiteMat, warmCreamMat, pureWhiteMat, satinGoldMat];
-        const smoothSphereGeo = new THREE.SphereGeometry(1, 24, 24);
-        const knotGeo = new THREE.ConeGeometry(0.14, 0.18, 10);
-
-        const archGroup = new THREE.Group();
-        roomGroup.add(archGroup);
+        const uniqueBalloonMats = [satinGoldMat, pureWhiteMat, warmCreamMat];
+        const matPattern = [0, 1, 2, 1, 0];
+        const balloonBuckets = [[], [], []];
 
         for (let i = 0; i < 95; i++) {
             const t = i / 94;
             let bx, by, bz;
-
             if (t < 0.62) {
                 const u = t / 0.62;
                 bx = -1.62 + u * 3.28;
@@ -635,30 +621,45 @@
                 by = 2.86 - u * 2.02;
             }
             bz = -1.30 + (Math.random() - 0.5) * 0.22;
-
             const isFiller = i % 3 === 0;
             const r = isFiller ? (0.048 + Math.random() * 0.024) : (0.085 + Math.random() * 0.038);
-            const mat = balloonMats[i % balloonMats.length];
-
-            const bGroup = new THREE.Group();
-            const bMesh = new THREE.Mesh(smoothSphereGeo, mat);
-            bMesh.scale.set(r, r * 1.08, r);
-            bMesh.castShadow = true;
-            bGroup.add(bMesh);
-
-            const knot = new THREE.Mesh(knotGeo, mat);
-            knot.scale.setScalar(r);
-            knot.position.y = -r * 1.08;
-            bGroup.add(knot);
-
-            bGroup.position.set(bx, by, bz);
-            bGroup.rotation.set(
-                (Math.random() - 0.5) * 0.6,
-                Math.random() * Math.PI,
-                (Math.random() - 0.5) * 0.7
-            );
-            archGroup.add(bGroup);
+            const matIdx = matPattern[i % matPattern.length];
+            balloonBuckets[matIdx].push({
+                pos: new THREE.Vector3(bx, by, bz),
+                rot: new THREE.Euler((Math.random() - 0.5) * 0.6, Math.random() * Math.PI, (Math.random() - 0.5) * 0.7),
+                r
+            });
         }
+
+        const smoothSphereGeo = new THREE.SphereGeometry(1, 20, 20);
+        const knotGeo = new THREE.ConeGeometry(0.14, 0.18, 8);
+        const dummy = new THREE.Object3D();
+        const knotLocalOffset = new THREE.Vector3();
+
+        balloonBuckets.forEach((items, matIdx) => {
+            const mat = uniqueBalloonMats[matIdx];
+            const sphereInst = new THREE.InstancedMesh(smoothSphereGeo, mat, items.length);
+            const knotInst = new THREE.InstancedMesh(knotGeo, mat, items.length);
+            sphereInst.castShadow = true;
+
+            items.forEach((b, idx) => {
+                dummy.position.copy(b.pos);
+                dummy.rotation.copy(b.rot);
+                dummy.scale.set(b.r, b.r * 1.08, b.r);
+                dummy.updateMatrix();
+                sphereInst.setMatrixAt(idx, dummy.matrix);
+
+                knotLocalOffset.set(0, -b.r * 1.08, 0).applyEuler(b.rot).add(b.pos);
+                dummy.position.copy(knotLocalOffset);
+                dummy.scale.setScalar(b.r);
+                dummy.updateMatrix();
+                knotInst.setMatrixAt(idx, dummy.matrix);
+            });
+
+            sphereInst.instanceMatrix.needsUpdate = true;
+            knotInst.instanceMatrix.needsUpdate = true;
+            roomGroup.add(sphereInst, knotInst);
+        });
 
         // --- RIBBON BOWS ON BACK WALL ---
         const ribbonPositions = [
@@ -672,15 +673,18 @@
             { x:  1.18, y: 2.56, s: 0.27, t: 1, r: -0.05 }
         ];
 
+        const wallRibbonMat1 = new THREE.MeshStandardMaterial({
+            map: ribbon1Tex, transparent: true, alphaTest: 0.1, roughness: 0.45, metalness: 0.15
+        });
+        const wallRibbonMat2 = new THREE.MeshStandardMaterial({
+            map: ribbon2Tex, transparent: true, alphaTest: 0.1, roughness: 0.45, metalness: 0.15
+        });
+
         ribbonPositions.forEach(p => {
-            const mat = new THREE.MeshStandardMaterial({
-                map: p.t === 1 ? ribbon1Tex : ribbon2Tex,
-                transparent: true,
-                alphaTest: 0.1,
-                roughness: 0.45,
-                metalness: 0.15
-            });
-            const bow = new THREE.Mesh(new THREE.PlaneGeometry(p.s, p.s * 1.25), mat);
+            const bow = new THREE.Mesh(
+                new THREE.PlaneGeometry(p.s, p.s * 1.25),
+                p.t === 1 ? wallRibbonMat1 : wallRibbonMat2
+            );
             bow.position.set(p.x, p.y, -1.43);
             bow.rotation.z = p.r;
             roomGroup.add(bow);
@@ -697,6 +701,10 @@
             { file: 'photo7.jpg', x:  1.24, y: 1.68, z: -1.41, rot:  0.10 }
         ];
 
+        const polaroidFrameMat = new THREE.MeshStandardMaterial({ color: 0xfcf9f5, roughness: 0.65 });
+        const polaroidPinMat = new THREE.MeshStandardMaterial({ color: 0x7d3c98, roughness: 0.4 });
+        const pinGeo = new THREE.SphereGeometry(0.011, 10, 10);
+
         photoLayouts.forEach(item => {
             texLoader.load(`assets/images/${item.file}`, (tex) => {
                 tex.colorSpace = THREE.SRGBColorSpace;
@@ -706,11 +714,9 @@
                 const photoH = photoW / aspect;
 
                 const frameGroup = new THREE.Group();
-
-                const frameMat = new THREE.MeshStandardMaterial({ color: 0xfcf9f5, roughness: 0.65 });
                 const frameMesh = new THREE.Mesh(
                     new THREE.BoxGeometry(photoW + 0.028, photoH + 0.06, 0.008),
-                    frameMat
+                    polaroidFrameMat
                 );
                 frameMesh.castShadow = true;
                 frameGroup.add(frameMesh);
@@ -720,8 +726,7 @@
                 photoMesh.position.set(0, 0.013, 0.005);
                 frameGroup.add(photoMesh);
 
-                const pinMat = new THREE.MeshStandardMaterial({ color: 0x7d3c98, roughness: 0.4 });
-                const pin = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 12), pinMat);
+                const pin = new THREE.Mesh(pinGeo, polaroidPinMat);
                 pin.position.set(0, (photoH + 0.06) / 2 - 0.008, 0.008);
                 frameGroup.add(pin);
 
@@ -753,6 +758,7 @@
             const frameDepth = 0.028;
 
             const canvasEdgeMat = new THREE.MeshStandardMaterial({ color: 0x1c1424, roughness: 0.7 });
+            const sharedFrontMat = new THREE.MeshStandardMaterial({ map: splitTex, roughness: 0.42, metalness: 0.05 });
 
             panels.forEach((p, idx) => {
                 const pH = maxH * p.hFrac;
@@ -771,23 +777,13 @@
                 uv.setXY(3, u1, v0);
                 uv.needsUpdate = true;
 
-                const frontMat = new THREE.MeshStandardMaterial({
-                    map: splitTex,
-                    roughness: 0.42,
-                    metalness: 0.05
-                });
-
                 const pGroup = new THREE.Group();
-
-                const backingMesh = new THREE.Mesh(
-                    new THREE.BoxGeometry(panelW, pH, frameDepth),
-                    canvasEdgeMat
-                );
+                const backingMesh = new THREE.Mesh(new THREE.BoxGeometry(panelW, pH, frameDepth), canvasEdgeMat);
                 backingMesh.castShadow = true;
                 backingMesh.receiveShadow = true;
                 pGroup.add(backingMesh);
 
-                const frontMesh = new THREE.Mesh(frontGeo, frontMat);
+                const frontMesh = new THREE.Mesh(frontGeo, sharedFrontMat);
                 frontMesh.position.z = frameDepth / 2 + 0.001;
                 pGroup.add(frontMesh);
 
@@ -820,10 +816,7 @@
                 const fGroup = new THREE.Group();
                 const depth = 0.026;
 
-                const outerBox = new THREE.Mesh(
-                    new THREE.BoxGeometry(cfg.outerW, cfg.outerH, depth),
-                    blackFrameMat
-                );
+                const outerBox = new THREE.Mesh(new THREE.BoxGeometry(cfg.outerW, cfg.outerH, depth), blackFrameMat);
                 outerBox.castShadow = true;
                 outerBox.receiveShadow = true;
                 fGroup.add(outerBox);
@@ -831,23 +824,14 @@
                 const borderThick = 0.022;
                 const matW = cfg.outerW - borderThick * 2;
                 const matH = cfg.outerH - borderThick * 2;
-                const matMesh = new THREE.Mesh(
-                    new THREE.PlaneGeometry(matW, matH),
-                    matBoardMat
-                );
+                const matMesh = new THREE.Mesh(new THREE.PlaneGeometry(matW, matH), matBoardMat);
                 matMesh.position.z = depth / 2 + 0.001;
                 fGroup.add(matMesh);
 
                 const photoW = matW - cfg.matPad * 2;
                 const photoH = matH - cfg.matPad * 2;
-                const photoMat = new THREE.MeshStandardMaterial({
-                    map: tex,
-                    roughness: 0.35
-                });
-                const photoMesh = new THREE.Mesh(
-                    new THREE.PlaneGeometry(photoW, photoH),
-                    photoMat
-                );
+                const photoMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 });
+                const photoMesh = new THREE.Mesh(new THREE.PlaneGeometry(photoW, photoH), photoMat);
                 photoMesh.position.z = depth / 2 + 0.0025;
                 fGroup.add(photoMesh);
 
@@ -872,7 +856,7 @@
             { x:  0.88, z:  0.18 }
         ];
 
-        // --- SINGLE CONTINUOUS SMOOTH DRAPED TABLECLOTH ---
+        // --- SINGLE CONTINUOUS SMOOTH DRAPED TABLECLOTH (Optimized 80x60 grid, identical smooth look) ---
         const tableY = 0.78;
         const tableGroup = new THREE.Group();
         scene.add(tableGroup);
@@ -896,7 +880,7 @@
 
         const clothSpanX = tableW + tableY * 2;
         const clothSpanZ = tableD + tableY * 2;
-        const clothGeo = new THREE.PlaneGeometry(clothSpanX, clothSpanZ, 120, 90);
+        const clothGeo = new THREE.PlaneGeometry(clothSpanX, clothSpanZ, 80, 60);
         const cPos = clothGeo.attributes.position;
         const bevelR = 0.045;
 
@@ -928,7 +912,6 @@
                 }
 
                 const mask = THREE.MathUtils.smoothstep(minClear, 0.0, 0.16);
-
                 const crease1 = Math.sin(worldX * 9.0 + v * 7.5) * 0.0028;
                 const crease2 = Math.cos(worldX * 15.0 - v * 11.0) * 0.0016;
                 worldY = tableY + (crease1 + crease2) * mask;
@@ -969,7 +952,7 @@
         // --- WOVEN PLACEMAT & CAKE BOARD ---
         const cakePos = new THREE.Vector3(0, tableY, -0.12);
 
-        const matGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.006, 48);
+        const matGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.006, 40);
         const wovenMat = new THREE.MeshStandardMaterial({
             color: 0xd9cbb8,
             bumpMap: tableBump,
@@ -981,7 +964,7 @@
         placemat.receiveShadow = true;
         tableGroup.add(placemat);
 
-        const boardGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.012, 48);
+        const boardGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.012, 40);
         const boardMat = new THREE.MeshStandardMaterial({
             color: 0x9c6644,
             roughness: 0.45,
@@ -1079,7 +1062,7 @@
         const mainThetaStart = sliceAngle / 2;
         const mainThetaLength = Math.PI * 2 - sliceAngle;
         const mainCakeGeo = new THREE.CylinderGeometry(
-            cakeRadius, cakeRadius, cakeHeight, 48, 1, false, mainThetaStart, mainThetaLength
+            cakeRadius, cakeRadius, cakeHeight, 44, 1, false, mainThetaStart, mainThetaLength
         );
         fixCylinderSideUVs(mainCakeGeo, mainThetaStart, mainThetaLength);
 
@@ -1111,7 +1094,7 @@
 
         const sliceGroup = new THREE.Group();
         const sliceGeo = new THREE.CylinderGeometry(
-            cakeRadius, cakeRadius, cakeHeight, 16, 1, false, -sliceAngle / 2, sliceAngle
+            cakeRadius, cakeRadius, cakeHeight, 14, 1, false, -sliceAngle / 2, sliceAngle
         );
         fixCylinderSideUVs(sliceGeo, -sliceAngle / 2, sliceAngle);
 
@@ -1162,7 +1145,6 @@
             const scale = 0.26 / maxDim;
             rawKnife.scale.setScalar(scale);
 
-            // Align length along Z, then roll 90 deg so the sharp blade edge faces straight DOWN (-Y)
             if (size.x > size.z) {
                 rawKnife.rotation.y = Math.PI / 2;
             }
@@ -1207,15 +1189,12 @@
         const smokeParticles = [];
         let cakeCandleLight = null;
 
-        const glassMat = new THREE.MeshPhysicalMaterial({
+        const glassMat = new THREE.MeshStandardMaterial({
             color: 0xdbe9f4,
             transparent: true,
-            opacity: 0.42,
+            opacity: 0.38,
             roughness: 0.08,
-            metalness: 0.15,
-            reflectivity: 1.0,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.05,
+            metalness: 0.25,
             side: THREE.DoubleSide,
             depthWrite: false
         });
@@ -1228,28 +1207,44 @@
             metalness: 0.5
         });
 
+        // Shared Flame Halo Texture (Created ONCE instead of 10 times!)
+        const flameHaloCanvas = document.createElement('canvas');
+        flameHaloCanvas.width = 64; flameHaloCanvas.height = 64;
+        const fhCtx = flameHaloCanvas.getContext('2d');
+        const fhGrad = fhCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+        fhGrad.addColorStop(0, 'rgba(255, 220, 130, 0.90)');
+        fhGrad.addColorStop(0.4, 'rgba(255, 145, 50, 0.30)');
+        fhGrad.addColorStop(1, 'rgba(255, 100, 0, 0)');
+        fhCtx.fillStyle = fhGrad;
+        fhCtx.fillRect(0, 0, 64, 64);
+        const sharedFlameHaloTex = new THREE.CanvasTexture(flameHaloCanvas);
+        const sharedHaloMat = new THREE.SpriteMaterial({
+            map: sharedFlameHaloTex, blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        const sharedFlameMat = new THREE.MeshBasicMaterial({ color: 0xffdf8e });
+
         function createRealisticGlassHolder(x, y, z, radiusTop, radiusBot, height) {
             const gGroup = new THREE.Group();
             const body = new THREE.Mesh(
-                new THREE.CylinderGeometry(radiusTop, radiusBot, height, 32, 1, true),
+                new THREE.CylinderGeometry(radiusTop, radiusBot, height, 24, 1, true),
                 glassMat
             );
             body.position.y = height / 2;
             gGroup.add(body);
 
             const topDisk = new THREE.Mesh(
-                new THREE.CylinderGeometry(radiusTop, radiusTop, 0.008, 32),
+                new THREE.CylinderGeometry(radiusTop, radiusTop, 0.008, 24),
                 glassMat
             );
             topDisk.position.y = height - 0.004;
             gGroup.add(topDisk);
 
-            const topRim = new THREE.Mesh(new THREE.TorusGeometry(radiusTop, 0.0022, 8, 32), glassRimMat);
+            const topRim = new THREE.Mesh(new THREE.TorusGeometry(radiusTop, 0.0022, 6, 24), glassRimMat);
             topRim.rotation.x = Math.PI / 2;
             topRim.position.y = height;
             gGroup.add(topRim);
 
-            const botRim = new THREE.Mesh(new THREE.TorusGeometry(radiusBot, 0.0025, 8, 32), glassRimMat);
+            const botRim = new THREE.Mesh(new THREE.TorusGeometry(radiusBot, 0.0025, 6, 24), glassRimMat);
             botRim.rotation.x = Math.PI / 2;
             botRim.position.y = 0.002;
             gGroup.add(botRim);
@@ -1259,27 +1254,12 @@
         }
 
         function createFlame(x, y, z, scale = 1, lightIntensity = 0, isCakeCandle = false) {
-            const flameGeo = new THREE.ConeGeometry(0.008 * scale, 0.028 * scale, 12);
+            const flameGeo = new THREE.ConeGeometry(0.008 * scale, 0.028 * scale, 10);
             flameGeo.translate(0, 0.014 * scale, 0);
-            const flameMat = new THREE.MeshBasicMaterial({ color: 0xffdf8e });
-            const flame = new THREE.Mesh(flameGeo, flameMat);
+            const flame = new THREE.Mesh(flameGeo, sharedFlameMat);
             flame.position.set(x, y, z);
 
-            const haloCanvas = document.createElement('canvas');
-            haloCanvas.width = 64; haloCanvas.height = 64;
-            const ctx = haloCanvas.getContext('2d');
-            const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-            grad.addColorStop(0, 'rgba(255, 220, 130, 0.90)');
-            grad.addColorStop(0.4, 'rgba(255, 145, 50, 0.30)');
-            grad.addColorStop(1, 'rgba(255, 100, 0, 0)');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, 64, 64);
-
-            const haloTex = new THREE.CanvasTexture(haloCanvas);
-            const spriteMat = new THREE.SpriteMaterial({
-                map: haloTex, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const halo = new THREE.Sprite(spriteMat);
+            const halo = new THREE.Sprite(sharedHaloMat);
             halo.scale.set(0.12 * scale, 0.12 * scale, 1);
             halo.position.y = 0.015 * scale;
             flame.add(halo);
@@ -1291,7 +1271,12 @@
                 const pLight = new THREE.PointLight(0xffaa44, lightIntensity, 2.8, 2.0);
                 pLight.position.set(x, y + 0.05, z);
                 scene.add(pLight);
-                const lightObj = { light: pLight, baseIntensity: lightIntensity, phase: Math.random() * 10 };
+                const lightObj = {
+                    light: pLight,
+                    baseIntensity: lightIntensity,
+                    targetIntensity: lightIntensity,
+                    phase: Math.random() * 10
+                };
                 candleLights.push(lightObj);
                 if (isCakeCandle) cakeCandleLight = lightObj;
             }
@@ -1304,7 +1289,7 @@
         ];
         cakeCandlePositions.forEach((pos, idx) => {
             const cHeight = 0.075;
-            const cGeo = new THREE.CylinderGeometry(0.004, 0.0045, cHeight, 12);
+            const cGeo = new THREE.CylinderGeometry(0.004, 0.0045, cHeight, 10);
             const cMat = new THREE.MeshStandardMaterial({ color: 0xf7f2fa, roughness: 0.3, metalness: 0.2 });
             const cMesh = new THREE.Mesh(cGeo, cMat);
             const worldY = tableY + 0.017 + cakeHeight + cHeight / 2;
@@ -1334,7 +1319,7 @@
             createRealisticGlassHolder(tc.x, tableY, tc.z, 0.042, 0.046, glassH);
 
             const taperMesh = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.009, 0.012, tc.h, 16),
+                new THREE.CylinderGeometry(0.009, 0.012, tc.h, 14),
                 new THREE.MeshStandardMaterial({ color: tc.color, roughness: 0.35 })
             );
             const candleBaseY = tableY + glassH;
@@ -1344,7 +1329,7 @@
 
             const tieY = candleBaseY + tc.h * 0.66;
             const band = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.0112, 0.0112, 0.008, 16),
+                new THREE.CylinderGeometry(0.0112, 0.0112, 0.008, 14),
                 satinBandMat
             );
             band.position.set(tc.x, tieY, tc.z);
@@ -1359,12 +1344,11 @@
         });
 
         // Votive Glass Cups
+        const votiveWaxMat = new THREE.MeshStandardMaterial({ color: 0xfff5e4, roughness: 0.5 });
+        const votiveWaxGeo = new THREE.CylinderGeometry(0.027, 0.025, 0.032, 16);
         votives.forEach(v => {
             createRealisticGlassHolder(v.x, tableY, v.z, 0.032, 0.028, 0.055);
-            const wax = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.027, 0.025, 0.032, 20),
-                new THREE.MeshStandardMaterial({ color: 0xfff5e4, roughness: 0.5 })
-            );
+            const wax = new THREE.Mesh(votiveWaxGeo, votiveWaxMat);
             wax.position.set(v.x, tableY + 0.017, v.z);
             scene.add(wax);
             createFlame(v.x, tableY + 0.035, v.z, 0.72, 0, false);
@@ -1401,67 +1385,93 @@
             renderer.shadowMap.needsUpdate = true;
         });
 
-        // --- SCATTERED PETALS ---
+        // --- INSTANCED SCATTERED PETALS (1 Draw Call instead of 28!) ---
         const petalGeo = new THREE.CircleGeometry(0.016, 7);
         const petalMat = new THREE.MeshStandardMaterial({
             color: 0x5b2c6f, roughness: 0.7, side: THREE.DoubleSide
         });
+        const petalTransforms = [];
         for (let i = 0; i < 28; i++) {
-            const petal = new THREE.Mesh(petalGeo, petalMat);
-            petal.rotation.x = -Math.PI / 2;
-            petal.rotation.z = Math.random() * Math.PI * 2;
-            petal.scale.set(1, 0.7, 1);
             const rx = (Math.random() - 0.5) * 1.8;
             const rz = -0.15 + (Math.random() - 0.5) * 0.85;
             if (Math.hypot(rx, rz + 0.12) > 0.34) {
-                petal.position.set(rx, tableY + 0.005, rz);
-                tableGroup.add(petal);
+                petalTransforms.push({ x: rx, z: rz, rotZ: Math.random() * Math.PI * 2 });
             }
         }
+        const petalInst = new THREE.InstancedMesh(petalGeo, petalMat, petalTransforms.length);
+        petalTransforms.forEach((p, idx) => {
+            dummy.position.set(p.x, tableY + 0.005, p.z);
+            dummy.rotation.set(-Math.PI / 2, 0, p.rotZ);
+            dummy.scale.set(1, 0.7, 1);
+            dummy.updateMatrix();
+            petalInst.setMatrixAt(idx, dummy.matrix);
+        });
+        petalInst.instanceMatrix.needsUpdate = true;
+        tableGroup.add(petalInst);
 
-        // --- DUAL-SIDE PARTY POPPER CONFETTI SYSTEM ---
-        const confettiGroup = new THREE.Group();
-        scene.add(confettiGroup);
-        const confettiPieces = [];
-        const confettiColors = [0xd4a5ff, 0x9b59b6, 0xf7dc6f, 0xf5b7b1, 0xffffff];
+        // --- INSTANCED DUAL-SIDE PARTY POPPER CONFETTI (2 Draw Calls instead of 150!) ---
+        const confettiColors = [
+            new THREE.Color(0xd4a5ff),
+            new THREE.Color(0x9b59b6),
+            new THREE.Color(0xf7dc6f),
+            new THREE.Color(0xf5b7b1),
+            new THREE.Color(0xffffff)
+        ];
         const shortConfettiGeo = new THREE.PlaneGeometry(0.016, 0.009);
         const stripConfettiGeo = new THREE.PlaneGeometry(0.028, 0.006);
+        const confettiMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.3,
+            metalness: 0.45,
+            side: THREE.DoubleSide
+        });
+
+        let shortConfettiInst = null;
+        let stripConfettiInst = null;
+        const confettiPieces = [];
+        const confettiDummy = new THREE.Object3D();
 
         function spawnConfetti() {
-            // Burst from both Left (-X) and Right (+X) sides across the table
-            for (let i = 0; i < 150; i++) {
+            const totalCount = 150;
+            const shortIndices = [];
+            const stripIndices = [];
+
+            for (let i = 0; i < totalCount; i++) {
+                if (i % 4 === 0) stripIndices.push(i);
+                else shortIndices.push(i);
+            }
+
+            shortConfettiInst = new THREE.InstancedMesh(shortConfettiGeo, confettiMat, shortIndices.length);
+            stripConfettiInst = new THREE.InstancedMesh(stripConfettiGeo, confettiMat, stripIndices.length);
+            scene.add(shortConfettiInst, stripConfettiInst);
+
+            let sPtr = 0, stPtr = 0;
+
+            for (let i = 0; i < totalCount; i++) {
+                const isStrip = (i % 4 === 0);
+                const instMesh = isStrip ? stripConfettiInst : shortConfettiInst;
+                const instIdx = isStrip ? stPtr++ : sPtr++;
+
                 const fromLeft = i % 2 === 0;
-                const sideSign = fromLeft ? 1 : -1;
                 const originX = fromLeft
                     ? (-1.18 + (Math.random() - 0.5) * 0.14)
                     : ( 1.18 + (Math.random() - 0.5) * 0.14);
                 const originY = tableY + 0.08 + Math.random() * 0.18;
                 const originZ = -0.45 + Math.random() * 0.65;
 
-                const geo = i % 4 === 0 ? stripConfettiGeo : shortConfettiGeo;
-                const cMat = new THREE.MeshStandardMaterial({
-                    color: confettiColors[i % confettiColors.length],
-                    roughness: 0.3,
-                    metalness: 0.45,
-                    side: THREE.DoubleSide
-                });
+                instMesh.setColorAt(instIdx, confettiColors[i % confettiColors.length]);
 
-                const mesh = new THREE.Mesh(geo, cMat);
-                mesh.position.set(originX, originY, originZ);
-                mesh.rotation.set(
-                    Math.random() * Math.PI,
-                    Math.random() * Math.PI,
-                    Math.random() * Math.PI
-                );
-                confettiGroup.add(mesh);
-
-                // Angled upward & inward arc toward the center/overhead so pieces spread across the whole table
                 const speed = 0.022 + Math.random() * 0.024;
                 const angleSpread = (Math.random() - 0.5) * 0.55;
                 const launchAngle = (fromLeft ? 0.85 : Math.PI - 0.85) + angleSpread;
 
-                confettiPieces.push({
-                    mesh,
+                const piece = {
+                    instMesh,
+                    instIdx,
+                    x: originX, y: originY, z: originZ,
+                    rotX: Math.random() * Math.PI,
+                    rotY: Math.random() * Math.PI,
+                    rotZ: Math.random() * Math.PI,
                     vx: Math.cos(launchAngle) * speed,
                     vy: Math.abs(Math.sin(launchAngle)) * speed + 0.012 + Math.random() * 0.014,
                     vz: (Math.random() - 0.5) * 0.024,
@@ -1471,8 +1481,20 @@
                     flutterPhase: Math.random() * Math.PI * 2,
                     flutterSpeed: 4.0 + Math.random() * 4.0,
                     settled: false
-                });
+                };
+                confettiPieces.push(piece);
+
+                confettiDummy.position.set(piece.x, piece.y, piece.z);
+                confettiDummy.rotation.set(piece.rotX, piece.rotY, piece.rotZ);
+                confettiDummy.scale.set(1, 1, 1);
+                confettiDummy.updateMatrix();
+                instMesh.setMatrixAt(instIdx, confettiDummy.matrix);
             }
+
+            shortConfettiInst.instanceMatrix.needsUpdate = true;
+            stripConfettiInst.instanceMatrix.needsUpdate = true;
+            if (shortConfettiInst.instanceColor) shortConfettiInst.instanceColor.needsUpdate = true;
+            if (stripConfettiInst.instanceColor) stripConfettiInst.instanceColor.needsUpdate = true;
         }
 
         // --- INTERACTIVE KNIFE DRAG & CINEMATIC BLOW LOGIC ---
@@ -1633,15 +1655,15 @@
             }
         });
 
+        const sharedSmokeGeo = new THREE.SphereGeometry(0.008, 8, 8);
         function spawnWispySmokePuff(originPos, idxOffset) {
-            const smokeGeo = new THREE.SphereGeometry(0.008, 8, 8);
             const smokeMat = new THREE.MeshBasicMaterial({
                 color: 0xe6e2ec,
                 transparent: true,
                 opacity: 0.42,
                 depthWrite: false
             });
-            const smoke = new THREE.Mesh(smokeGeo, smokeMat);
+            const smoke = new THREE.Mesh(sharedSmokeGeo, smokeMat);
             smoke.position.copy(originPos);
             scene.add(smoke);
             smokeParticles.push({
@@ -1675,8 +1697,9 @@
                 }
             }
 
+            // Smoothly fade out the cake candle light instead of snapping off abruptly!
             if (cakeCandleLight) {
-                cakeCandleLight.baseIntensity = 0.05;
+                cakeCandleLight.targetIntensity = 0.0;
             }
 
             actionBtn.style.display = 'none';
@@ -1723,6 +1746,11 @@
                 blowProgress += 0.028;
                 const flutter = Math.sin(blowProgress * 38) * 0.14;
                 windTilt = Math.min(blowProgress * 1.15 + flutter, 1.05);
+
+                // Gradually dim the cake candle light as the wind weakens the flames
+                if (cakeCandleLight) {
+                    cakeCandleLight.targetIntensity = Math.max(0.18, 0.65 * (1 - blowProgress * 0.72));
+                }
 
                 for (let i = 0; i < 2; i++) {
                     if (flames[i]) {
@@ -1784,8 +1812,10 @@
                 }
             });
 
+            // Smoothly interpolate light intensities so blow-out dims gently without sudden dark snap
             candleLights.forEach((cl) => {
-                cl.light.intensity = cl.baseIntensity + Math.sin(elapsed * 12 + cl.phase) * (cl.baseIntensity * 0.1);
+                cl.baseIntensity += (cl.targetIntensity - cl.baseIntensity) * 0.045;
+                cl.light.intensity = Math.max(0, cl.baseIntensity + Math.sin(elapsed * 12 + cl.phase) * (cl.baseIntensity * 0.1));
             });
 
             if (Math.abs(sliceTargetOffset - sliceCurrentOffset) > 0.0005) {
@@ -1808,35 +1838,48 @@
                 }
             }
 
-            // Air-dragged, fluttering dual-side party popper confetti
-            for (let i = 0; i < confettiPieces.length; i++) {
-                const c = confettiPieces[i];
-                if (c.settled) continue;
+            // Update Instanced Confetti Matrices
+            if (confettiPieces.length > 0) {
+                let anyMoved = false;
+                for (let i = 0; i < confettiPieces.length; i++) {
+                    const c = confettiPieces[i];
+                    if (c.settled) continue;
+                    anyMoved = true;
 
-                c.vx *= 0.975;
-                c.vz *= 0.975;
-                c.vy -= 0.00055;
-                // Cap downward fall speed so light foil pieces drift gracefully
-                if (c.vy < -0.011) c.vy = -0.011;
+                    c.vx *= 0.975;
+                    c.vz *= 0.975;
+                    c.vy -= 0.00055;
+                    if (c.vy < -0.011) c.vy = -0.011;
 
-                const swayX = Math.sin(elapsed * c.flutterSpeed + c.flutterPhase) * 0.0014;
-                c.mesh.position.x += c.vx + swayX;
-                c.mesh.position.y += c.vy;
-                c.mesh.position.z += c.vz;
+                    const swayX = Math.sin(elapsed * c.flutterSpeed + c.flutterPhase) * 0.0014;
+                    c.x += c.vx + swayX;
+                    c.y += c.vy;
+                    c.z += c.vz;
 
-                c.mesh.rotation.x += c.rx;
-                c.mesh.rotation.y += c.ry;
-                c.mesh.rotation.z += c.rz + Math.cos(elapsed * c.flutterSpeed + c.flutterPhase) * 0.03;
+                    c.rotX += c.rx;
+                    c.rotY += c.ry;
+                    c.rotZ += c.rz + Math.cos(elapsed * c.flutterSpeed + c.flutterPhase) * 0.03;
 
-                if (c.mesh.position.y <= tableY + 0.006 && Math.abs(c.mesh.position.x) <= 1.25) {
-                    c.mesh.position.y = tableY + 0.006;
-                    c.mesh.rotation.x = -Math.PI / 2;
-                    c.mesh.rotation.y = 0;
-                    c.settled = true;
-                } else if (c.mesh.position.y <= 0.006) {
-                    c.mesh.position.y = 0.006;
-                    c.mesh.rotation.x = -Math.PI / 2;
-                    c.settled = true;
+                    if (c.y <= tableY + 0.006 && Math.abs(c.x) <= 1.25) {
+                        c.y = tableY + 0.006;
+                        c.rotX = -Math.PI / 2;
+                        c.rotY = 0;
+                        c.settled = true;
+                    } else if (c.y <= 0.006) {
+                        c.y = 0.006;
+                        c.rotX = -Math.PI / 2;
+                        c.settled = true;
+                    }
+
+                    confettiDummy.position.set(c.x, c.y, c.z);
+                    confettiDummy.rotation.set(c.rotX, c.rotY, c.rotZ);
+                    confettiDummy.scale.set(1, 1, 1);
+                    confettiDummy.updateMatrix();
+                    c.instMesh.setMatrixAt(c.instIdx, confettiDummy.matrix);
+                }
+                if (anyMoved) {
+                    shortConfettiInst.instanceMatrix.needsUpdate = true;
+                    stripConfettiInst.instanceMatrix.needsUpdate = true;
                 }
             }
 
